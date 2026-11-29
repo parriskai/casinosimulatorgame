@@ -88,5 +88,8 @@ impl RouletteTable{
 
 
 pub fn overlaps(pos_1: Vector2<f32>, size_1: Vector2<f32>, pos_2: Vector2<f32>, size_2: Vector2<f32>)-> bool{
-    pos_1.x != pos_2.x && pos_1.y != pos_2.y
+    let max_1 = pos_1 + size_1;
+    let max_2 = pos_2 + size_2;
+    
+    (pos_1.x < max_2.x) && (pos_2.x < max_1.x) && (pos_1.y < max_2.y) && (pos_2.y < max_1.y)
 }

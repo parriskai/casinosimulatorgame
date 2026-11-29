@@ -1,7 +1,7 @@
 use nalgebra::Vector2;
 use crate::simulation::{
     world::{World, Money, View},
-    casino_games::{GameType, CasinoGame},
+    casino_games::{GameType, CasinoGame, overlaps},
 };
 use crate::graphics::{
     RenderLayer, UvBox, 
@@ -61,11 +61,13 @@ pub struct Shop{
         }
         let Some(i) = self.selected else {return};
         let Some(tile) = View::screen_to_tile(&world.view,screen, input_manager.cursor()) else {return};
+        let item = &self.items[i];
         for casino_game in &world.games{
             let game_pos = casino_game.pos;
-            if overlaps(game_pos, casino_game.kind.size(), , )
+            if overlaps(game_pos, casino_game.kind.size(), tile, item.game_type.size()){
+               return; 
+            }
         }
-        let item = &self.items[i];
 
         if world.house_money >= item.cost{
             world.house_money -= item.cost; 
