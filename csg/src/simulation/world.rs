@@ -1,4 +1,4 @@
-use nalgebra::{Matrix4, Vector2, Vector3};
+use nalgebra::{Matrix4, Vector2, Vector3, Vector4};
 use crate::graphics::input_mgr::InputManager;
 use crate::graphics::{window::Window, RenderLayer};
 use crate::utils::{vec2_to_vec3, coordinate_transform};
@@ -13,7 +13,7 @@ const HOUSE_START_MONEY: Money = 3000;
 const NPC_SPAWN_INTERVAL: f32 = 3.0;
 const WALLET_MIN: Money = 500; 
 const WALLET_MAX: Money = 5_000;
-const WALK_SPEED: f32 = 90.0; 
+const WALK_SPEED: f32 = 1.0; 
 const MIN_BET: i64 = 5;
 const CHEATER_RATE: f64 = 0.10;
 const SUSPICION_PER_PLAY: f64 = 0.01;
@@ -52,6 +52,26 @@ pub struct View{
             Vector3::new(1., -1., 0.)
         )
     }
+    pub fn screen_to_world(&self, screen: (u32, u32), cursor: Vector2<f32>) -> Option<Vector2<f32>>{
+        let fx = cursor.x / screen.0 as f32;
+        let fy = cursor.y / screen.1 as f32;
+        let cx = (fx * 2.) - 1.;
+        let cy = 1. - fy * 2.;
+    
+        let inv = self.world_to_cvv(screen).try_inverse()?;
+        let world = inv * Vector4::new(cx, cy, 0.0, 1.0);
+
+         
+        Some(Vector2::new(world.x, world.y))
+    }
+    pub fn screen_to_tile(&self, screen: (u32, u32), cursor: Vector2<f32>)->Option<Vector2<f32>>{
+        let world = self.screen_to_world(screen, cursor)?;
+        let tile = world.map(|c| c.floor());
+        if tile.x < 0. || tile.x >= CHUNK_SIZE as f32 || tile.y < 0. || tile.y >= CHUNK_SIZE as f32{
+            return None;
+        }
+        Some(tile)
+    }
 }
 
 pub struct World{
@@ -75,9 +95,9 @@ impl World{
                 max_npcs: 30,
                 spawn_timer: 0.0,
                 games: vec![
-                    CasinoGame::new(Vector2::new(800.0, 200.0), GameType::Roulette(RouletteTable {})),
-                    CasinoGame::new(Vector2::new(300.0, 200.0), GameType::Slots(SlotMachine {})),
-                    CasinoGame::new(Vector2::new(200.0, 200.0), GameType::Slots(SlotMachine {})),
+                    CasinoGame::new(Vector2::new(800.0 / TILE_SIZE, 200.0 / TILE_SIZE), GameType::Roulette(RouletteTable {})),
+                    CasinoGame::new(Vector2::new(300.0 / TILE_SIZE, 200.0 / TILE_SIZE), GameType::Slots(SlotMachine {})),
+                    CasinoGame::new(Vector2::new(200.0 / TILE_SIZE, 200.0 / TILE_SIZE), GameType::Slots(SlotMachine {})),
                 ],
                 house_money: HOUSE_START_MONEY,
                 reputation: 0.0,
@@ -116,6 +136,7 @@ impl World{
             game_prefs: vec![1; self.games.len()],
             cheater: rand::random_bool(CHEATER_RATE),
             suspicion: 0.,
+            win_streak: 0, 
             winnings: 0,
         };
         self.npcs.push(new_npc);
@@ -157,7 +178,6 @@ impl World{
                         continue;
                     }
                     let bet = rand::random_range(MIN_BET..=npc.wallet);
-                    let mut win_streak = 0;
 
                     npc.wallet -= bet;
                     self.house_money += bet as i64;
@@ -165,14 +185,16 @@ impl World{
                     match self.games[machine].play(bet, npc.cheater){
                         Outcome::Win(amount) => {
                             npc.wallet += amount;
+                            npc.winnings += amount;
                             self.house_money -= amount;
-                            win_streak += 1;
+                            npc.win_streak += 1;
+                            
                         }
                         Outcome::Lose => {
-                            win_streak = 0;
+                            npc.win_streak = 0;
                         }
                     }
-                    if npc.cheater{npc.suspicion += SUSPICION_PER_PLAY * win_streak as f64;}
+                    if npc.cheater{npc.suspicion += SUSPICION_PER_PLAY * npc.win_streak as f64;}
                     
                     npc.state = NpcState::Playing{machine, timer: 0.0}
                 }

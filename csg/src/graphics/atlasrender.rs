@@ -77,6 +77,8 @@ pub struct AtlasRenderer{
 
     bind_group_layout: wgpu::BindGroupLayout,
 
+    camera: Matrix4<f32>,
+
     #[cfg(any(debug_assertions, feature = "debug_tools"))]
     debug_draw_lines: Vec<(Vector2<f32>, Vector2<f32>)>
 } impl AtlasRenderer{
@@ -103,6 +105,7 @@ pub struct AtlasRenderer{
             buckets: AHashMap::new(),
             world_to_cvv,
             bind_group_layout,
+            camera: Matrix4::identity(),
 
             #[cfg(any(debug_assertions, feature = "debug_tools"))]
             debug_draw_lines: Vec::new()
@@ -287,17 +290,31 @@ pub struct AtlasRenderer{
                 instances: Vec::new(),
                 instance_buffer: None,
             });
-        
-        let transform = self.world_to_cvv * coordinate_transform(
-                Vector3::new(-1., -1., 0.),
-                Vector3::new(1., 1., 1.),
-                Vector3::new(position.0.x, position.0.y, position.2 as u8 as f32),
-                Vector3::new(position.1.x, position.1.y, position.2 as u8 as f32));
-        
+
+        let base = match position.2{
+            RenderLayer::Clear=>{self.camera},
+            RenderLayer::Tile=>{self.camera},
+            RenderLayer::Sprites=>{self.camera},
+            RenderLayer::Hud=>{self.world_to_cvv},
+            RenderLayer::HudText=>{self.world_to_cvv},
+            RenderLayer::Debug=>{self.world_to_cvv},
+        };
+        let transform = base * coordinate_transform(
+        Vector3::new(-1., -1., 0.),
+        Vector3::new(1., 1., 1.),
+        Vector3::new(position.0.x, position.0.y, position.2 as u8 as f32),
+        Vector3::new(position.1.x, position.1.y, position.2 as u8 as f32),
+        );
+
+
         bucket.instances.push(AtlasInstance {
             transform: transform.into_gmat(),
             uv
         });
+    }
+
+    pub fn set_camera(&mut self, camera: Matrix4<f32>){
+        self.camera = camera;
     }
 
     pub fn update_world_to_cvv(&mut self){

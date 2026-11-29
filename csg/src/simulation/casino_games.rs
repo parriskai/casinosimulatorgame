@@ -1,5 +1,8 @@
 use nalgebra::Vector2;
-use super::world::Money;
+use super::{
+    world::Money,
+};
+use crate::graphics::gamerenderer::SPRITE_SCALE;
 
 const CHEAT_BONUS: f64 = 0.15;
 
@@ -11,6 +14,7 @@ pub struct CasinoGame{
     pub time_to_play: f32,
 }
 
+#[derive(Clone)]
 pub enum GameType{
     Slots(SlotMachine),
     Roulette(RouletteTable),
@@ -19,6 +23,12 @@ pub enum GameType{
         match self{
             GameType::Slots(_) => 0.45,
             GameType::Roulette(_) => 18./37.,
+        }
+    }
+    pub fn size(&self) -> Vector2<f32>{
+        match self{
+            GameType::Slots(_) => Vector2::new(18. * SPRITE_SCALE, 24. * SPRITE_SCALE),
+            GameType::Roulette(_) => Vector2::new(40.* SPRITE_SCALE, 24. * SPRITE_SCALE),
         }
     }
     fn cheat_bonus(&self) -> f64{
@@ -40,8 +50,10 @@ pub enum Outcome{
     Lose,
 }
 
+#[derive(Clone)]
 pub struct SlotMachine{
 }
+#[derive(Clone)]
 pub struct RouletteTable{
 }
 
@@ -49,7 +61,7 @@ impl CasinoGame{
     pub fn play(&mut self, bet: Money, cheating: bool) -> Outcome{
         let mut chance= self.win_chance;
         if cheating {
-            chance += self.kind.win_chance();
+            chance += self.kind.cheat_bonus();
         }
         if rand::random_bool(chance){
             Outcome::Win(self.kind.payout(bet))
@@ -74,3 +86,7 @@ impl SlotMachine{
 impl RouletteTable{
 }
 
+
+pub fn overlaps(pos_1: Vector2<f32>, size_1: Vector2<f32>, pos_2: Vector2<f32>, size_2: Vector2<f32>)-> bool{
+    pos_1.x != pos_2.x && pos_1.y != pos_2.y
+}

@@ -37,8 +37,7 @@ pub struct Npc{
     pub game_prefs: Vec<usize>,
     pub cheater: bool,              
     pub suspicion: f64,             // if cheating, goes up small amount every play. goes up more
-                                    // during a winning streak for cheating and not cheating
-                                    // players.
+    pub win_streak: i64,
     pub winnings: Money             // Amount of money won from casino, so know how much to take
                                     // back if they are caught. 
 }

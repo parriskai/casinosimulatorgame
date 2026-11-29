@@ -19,6 +19,7 @@ use crate::{
         world::World,
         npc::{DirectionFacing},
         casino_games::{GameType, RouletteTable, SlotMachine},
+        world::TILE_SIZE,
     }
 };
 
@@ -26,6 +27,8 @@ use csg_macros::build_sprite_state_enum;
 use nalgebra::Vector2;
 use glfw::Key;
 use wgpu::RenderPass;
+
+pub const SPRITE_SCALE: f32 = 4./TILE_SIZE;
 
 build_sprite_state_enum!{
     pub enum Player{
@@ -48,7 +51,7 @@ pub struct GameRenderer{
         let atlas  =ren.asset_manager.create_asset("assets/player.png", load_texture(ren.gc.clone(), "PLAYER".into()))?;
         let player_json = ren.asset_manager.create_json_asset("assets/player.json")?;
         let ps = Sprite::create(atlas, player_json);
-        let pi = SpriteInstance::create(4., Vector2::zeros(), super::RenderLayer::Sprites, Player::South);
+        let pi = SpriteInstance::create(SPRITE_SCALE, Vector2::zeros(), super::RenderLayer::Sprites, Player::South);
         let font_texture = ren.asset_manager.create_asset("assets/pixelta.png", load_texture(ren.gc.clone(), "FONT".into()))?;
         let font_json: AtlasJSON = serde_json::from_str(include_str!("../../../generated-assets/pixelta.json")).map_err(|_| GError::GenericErrror)?;
         let font = Font::create(font_json, font_texture);
@@ -59,6 +62,7 @@ pub struct GameRenderer{
         let roulette_table = ren.asset_manager.create_asset("assets/roulette_table.png", load_texture(ren.gc.clone(), "ROULETTE_TABLE".into()))?;
         let items = vec![
             ShopItem::new(GameType::Slots(SlotMachine {}), slot_machine, "Slots".to_string(), 100),
+            ShopItem::new(GameType::Roulette(RouletteTable {}), roulette_table, "Roulette".to_string(), 100),
         ];
         let shop = Shop::create(items, shop_bg_asset, font);
 
@@ -74,7 +78,7 @@ pub struct GameRenderer{
         )
     }
     pub fn frame(&mut self, ren: &mut Renderer, rp: &mut RenderPass, world: &mut World){
-        let mspeed = 1000. * ren.input_manager.get_delta_time() as f32;
+        let mspeed = 10. * ren.input_manager.get_delta_time() as f32;
         if ren.input_manager.key_down(&Key::Right){
             self.pi.pos.x += mspeed;
             self.pi.state = Player::East;
@@ -90,13 +94,15 @@ pub struct GameRenderer{
         }
 
         let dim = ren.gc.get_dim();
+        ren.atlas_renderer.set_camera(world.view.world_to_cvv(dim));
         self.hud.draw(&mut ren.atlas_renderer, dim, world);
+        self.shop.update(&ren.input_manager, world, dim);
         self.shop.draw(ren,dim);
 
         for machine in &world.games{
             let (texture, size) = match machine.kind{
-                GameType::Slots(_) => (self.slot_machine, Vector2::new(18. * 4., 24. * 4.)),
-                GameType::Roulette(_) => (self.roulette_table, Vector2::new(40. *4., 24. * 4.)),
+                GameType::Slots(_) => (self.slot_machine, machine.kind.size()),
+                GameType::Roulette(_) => (self.roulette_table, machine.kind.size()),
             };
             let machine_pos = machine.pos;
             ren.atlas_renderer.draw_atlas(texture, UvBox::FULL, (machine_pos, machine_pos + size, RenderLayer::Tile));
@@ -110,7 +116,7 @@ pub struct GameRenderer{
                 DirectionFacing::West => Player::West,
 
             };
-            let npc_instance = SpriteInstance::create(4., npc.pos, super::RenderLayer::Sprites, direction_facing); 
+            let npc_instance = SpriteInstance::create(SPRITE_SCALE, npc.pos, super::RenderLayer::Sprites, direction_facing); 
             npc_instance.render(&self.ps, ren);
 
         }

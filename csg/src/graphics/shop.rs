@@ -1,14 +1,16 @@
 use nalgebra::Vector2;
 use crate::simulation::{
-    world::{Money},
-    casino_games::GameType,
+    world::{World, Money, View},
+    casino_games::{GameType, CasinoGame},
 };
 use crate::graphics::{
     RenderLayer, UvBox, 
     assets::{gputexture::GpuTexture, manager::AssetKey},
     textren::Font,
     renderer::Renderer,
+    input_mgr::InputManager,
 };
+use glfw::{MouseButton};
 
 pub struct Shop{
     items: Vec<ShopItem>,
@@ -30,13 +32,72 @@ pub struct Shop{
             button_size: 90.,
         }
     }
+    
+    pub fn update(&mut self, input_manager: &InputManager, world: &mut World, screen: (u32, u32)){
+        let down = input_manager.mouse_down(MouseButton::Button1);
+        let clicked = !self.was_down && down;
+        self.was_down = down;
+        if !clicked{
+            return;
+        }
+        let cursor = input_manager.cursor();
+
+        for (i, item) in self.items.iter().enumerate(){
+            let corners = self.button_rect(i, screen);
+            let inside = (cursor.x > corners.0.x && cursor.x < corners.1.x) && (cursor.y > corners.0.y && cursor.y < corners.1.y);
+            if inside{
+                if world.house_money >= item.cost{
+                    //
+                    self.selected = Some(i);
+                }
+                return;
+            }
+        }
+        let panel = self.panel_rect(screen);
+        let on_panel = (cursor.x > panel.0.x && cursor.x < panel.1.x) && (cursor.y > panel.0.y && cursor.y < panel.1.y);
+        if on_panel{
+            self.selected = None;
+            return;
+        }
+        let Some(i) = self.selected else {return};
+        let Some(tile) = View::screen_to_tile(&world.view,screen, input_manager.cursor()) else {return};
+        for casino_game in &world.games{
+            let game_pos = casino_game.pos;
+            if overlaps(game_pos, casino_game.kind.size(), , )
+        }
+        let item = &self.items[i];
+
+        if world.house_money >= item.cost{
+            world.house_money -= item.cost; 
+            world.games.push(CasinoGame::new(tile, item.game_type.clone()));
+        }
+        self.selected = None
+    }
+
+    fn button_rect(&self, i: usize, screen: (u32, u32)) -> (Vector2<f32>, Vector2<f32>){
+        let width = 32. * self.scale;
+        let h = 16. * self.scale;
+        let left = screen.0 as f32 - width;
+        let top = 80.;
+        let gap = 10.;
+        let x = left + (width - self.button_size)/2.;
+        let y = top + h + gap + i as f32 * (self.button_size + gap);
+        (Vector2::new(x,y),
+        Vector2::new(self.button_size + x, self.button_size + y))
+    }
+    fn panel_rect(&self, screen:(u32, u32))->(Vector2<f32>,Vector2<f32>){
+        let width = 32. * self.scale;
+        let left = screen.0 as f32 - width;
+        let top = 80.;
+        (Vector2::new(left, top), Vector2::new(screen.0 as f32, screen.1 as f32))
+    }
+
     pub fn draw(&self, ren: &mut Renderer, screen: (u32, u32)){ 
         let width = 32. * self.scale;
         let h = 16. * self.scale;
         let left = screen.0 as f32 - width;
         let top = 80.;
         let bottom = screen.1 as f32;
-
         ren.atlas_renderer.draw_atlas(
             self.bg,
             UvBox{u0: 0., u1: 1., v0: 0., v1: 0.5},
@@ -69,15 +130,17 @@ pub struct Shop{
             if size == None{
                 continue;
             }
-            let gap = 10.;
-            let x = left + (width - self.button_size)/2.;
-            let y= top + h + gap + i as f32 * (self.button_size + gap);
+            let mut corners = self.button_rect(i, screen);
+            if self.selected == Some(i){
+                let grow = Vector2::new(8., 8.);
+                corners.1 += grow;
+            }
             ren.atlas_renderer.draw_atlas(
                 shop_item.icon,
                 UvBox::FULL,
                 (
-                    Vector2::new(x,y),
-                    Vector2::new(self.button_size + x, self.button_size+ y),
+                    corners.0,
+                    corners.1,
                     RenderLayer::HudText,
                 ),
             );
@@ -100,3 +163,4 @@ pub struct ShopItem{
         }
     }
 }
+
