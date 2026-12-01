@@ -182,18 +182,15 @@ pub struct Chunk{
     }
 
     fn get(&self, x: usize, y: usize) -> Option<&Tile>{
-        println!("{x}x{y}");
         self.grid.get(y)?.get(x)
     }
 
     fn get_mut(&mut self, x: usize, y: usize) -> Option<&mut Tile>{
-        println!("mut {x}x{y}");
         self.grid.get_mut(y)?.get_mut(x)
     }
 
 
     fn get_or_adj(&self, x: i32, y: i32, adj: &Adjacent<Option<&Chunk>>) -> Option<Tile> {
-        println!("GoA {x}x{y}");
         match (x, y) {
             // NW
             (CHUNK_SIZE_NEG..0, CHUNK_SIZE_NEG..0) =>

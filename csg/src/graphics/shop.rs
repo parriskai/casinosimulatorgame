@@ -2,6 +2,7 @@ use nalgebra::Vector2;
 use crate::simulation::{
     world::{World, Money, View},
     casino_games::{GameType, CasinoGame, overlaps},
+    chunkmanager::Tile,
 };
 use crate::graphics::{
     RenderLayer, UvBox, 
@@ -11,6 +12,11 @@ use crate::graphics::{
     input_mgr::InputManager,
 };
 use glfw::{MouseButton};
+
+pub enum ShopKind{
+    Machine(GameType),
+    Carpet,
+}
 
 pub struct Shop{
     items: Vec<ShopItem>,
@@ -62,16 +68,24 @@ pub struct Shop{
         let Some(i) = self.selected else {return};
         let Some(tile) = View::screen_to_tile(&world.view,screen, input_manager.cursor()) else {return};
         let item = &self.items[i];
-        for casino_game in &world.games{
-            let game_pos = casino_game.pos;
-            if overlaps(game_pos, casino_game.kind.size(), tile, item.game_type.size()){
-               return; 
-            }
+        if world.house_money < item.cost{
+            return;
         }
 
-        if world.house_money >= item.cost{
-            world.house_money -= item.cost; 
-            world.games.push(CasinoGame::new(tile, item.game_type.clone()));
+        match &item.kind{
+            ShopKind::Machine(game_type) => {
+                for casino_game in &world.games{
+                    if overlaps(casino_game.pos, casino_game.kind.size(), tile, game_type.size()){
+                        return;
+                    }
+                }
+                world.house_money -= item.cost;
+                world.games.push(CasinoGame::new(tile, game_type.clone()));
+            }
+            ShopKind::Carpet => {
+                world.house_money -= item.cost;
+                world.grid.set_tile(tile.x as i32, tile.y as i32, Tile::Carpet(0));
+            }
         }
         self.selected = None
     }
@@ -151,14 +165,14 @@ pub struct Shop{
 }
 
 pub struct ShopItem{
-    game_type: GameType,
+    kind: ShopKind,
     icon: AssetKey<GpuTexture>,
     name: String,
     cost: Money,
 }impl ShopItem{
-    pub fn new(game_type: GameType, icon: AssetKey<GpuTexture>,name: String, cost: Money) -> Self{
+    pub fn new(kind: ShopKind, icon: AssetKey<GpuTexture>,name: String, cost: Money) -> Self{
         Self{
-            game_type: game_type,
+            kind: kind,
             icon: icon,
             name: name,
             cost: cost,

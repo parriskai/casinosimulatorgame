@@ -13,7 +13,7 @@ use crate::{
             Sprite,
             SpriteInstance
         },
-        shop::{ShopItem, Shop},
+        shop::{ShopItem, Shop, ShopKind},
     }, prelude::*, 
     simulation::{
         world::World,
@@ -61,8 +61,9 @@ pub struct GameRenderer{
         let slot_machine = ren.asset_manager.create_asset("assets/slot_machine.png", load_texture(ren.gc.clone(), "SLOT_MACHINE".into()))?;
         let roulette_table = ren.asset_manager.create_asset("assets/roulette_table.png", load_texture(ren.gc.clone(), "ROULETTE_TABLE".into()))?;
         let items = vec![
-            ShopItem::new(GameType::Slots(SlotMachine {}), slot_machine, "Slots".to_string(), 100),
-            ShopItem::new(GameType::Roulette(RouletteTable {}), roulette_table, "Roulette".to_string(), 100),
+            ShopItem::new(ShopKind::Machine(GameType::Slots(SlotMachine {})), slot_machine, "Slots".to_string(), 100),
+            ShopItem::new(ShopKind::Machine(GameType::Roulette(RouletteTable{})), roulette_table, "Roulette".to_string(), 100),
+            ShopItem::new(ShopKind::Carpet, slot_machine, "Carpet".to_string(), 10),
         ];
         let shop = Shop::create(items, shop_bg_asset, font);
 

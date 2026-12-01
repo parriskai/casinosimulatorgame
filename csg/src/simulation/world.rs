@@ -96,9 +96,6 @@ impl World{
                 max_npcs: 30,
                 spawn_timer: 0.0,
                 games: vec![
-                    CasinoGame::new(Vector2::new(800.0 / TILE_SIZE, 200.0 / TILE_SIZE), GameType::Roulette(RouletteTable {})),
-                    CasinoGame::new(Vector2::new(300.0 / TILE_SIZE, 200.0 / TILE_SIZE), GameType::Slots(SlotMachine {})),
-                    CasinoGame::new(Vector2::new(200.0 / TILE_SIZE, 200.0 / TILE_SIZE), GameType::Slots(SlotMachine {})),
                 ],
                 house_money: HOUSE_START_MONEY,
                 reputation: 0.0,
