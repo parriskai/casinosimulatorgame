@@ -27,7 +27,6 @@ pub struct Game{
         let avfs = Arc::new(vfs);
         let mut window = Window::create(avfs.clone())?;
         let mut world = World::create(&mut window)?;
-        world.grid.create_chunk((0,0));
 
         Ok(Game {
             window: window,

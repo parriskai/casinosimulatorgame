@@ -2,7 +2,7 @@ use nalgebra::{Matrix4, Vector2, Vector3, Vector4};
 use crate::graphics::input_mgr::InputManager;
 use crate::graphics::{window::Window, RenderLayer};
 use crate::utils::{vec2_to_vec3, coordinate_transform};
-use crate::simulation::chunkmanager::{ChunkManager, CHUNK_SIZE};
+use crate::simulation::chunkmanager::{ChunkManager, CHUNK_SIZE, Tile};
 use crate::prelude::*;
 use super::npc::{Npc, NpcState, DirectionFacing};
 use super::casino_games::{CasinoGame, GameType, SlotMachine, RouletteTable,  Outcome};
@@ -17,6 +17,7 @@ const WALK_SPEED: f32 = 1.0;
 const MIN_BET: i64 = 5;
 const CHEATER_RATE: f64 = 0.10;
 const SUSPICION_PER_PLAY: f64 = 0.01;
+const AISLE_END: i32 = 6;
  
 pub const TILE_SIZE: f32 = 64.;
 pub type Money = i64;
@@ -107,6 +108,10 @@ impl World{
             };
         let camera = world.view.world_to_cvv(win.renderer.gc.get_dim());
         world.grid.set_transform(&camera);
+        world.grid.create_chunk((0,0));
+        for x in 0..=AISLE_END{
+            world.grid.set_tile(x, world.entrance.y as i32, Tile::Carpet(0));
+        }
         Ok(world)
     } 
 

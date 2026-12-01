@@ -139,18 +139,8 @@ pub struct Chunk{
 
         for y in 0..CHUNK_SIZE{
             for x in 0..CHUNK_SIZE{
-                grid[y][x] = match rand::random_bool(0.4){
-                    true => {
-                        print!("o");
-                        Tile::Carpet(0)
-                    },
-                    false => {
-                        print!("x");
-                        Tile::Floor
-                    },
-                }
+                grid[y][x] = Tile::Floor 
             }
-            println!()
         }
         
         Chunk {
@@ -635,6 +625,30 @@ pub struct ChunkManager {
         let mut chunk = Chunk::create(ccoords, &self.gc);
         chunk.update_tiles(Rect { x: 0, y: 0, w: CHUNK_SIZE, h: CHUNK_SIZE }, &Adjacent { nw: None, n: None, ne: None, w: None, e: None, sw: None, s: None, se: None });
         self.table.entry(ccoords).or_insert_with(|| Rc::new(RefCell::new(chunk)))
+    }
+
+    pub fn set_tile(&mut self, x: i32, y: i32, tile: Tile){
+        let size = CHUNK_SIZE as i32;
+
+        // which chunk is the tile in and where in dat chunk
+        let chunk_coords = (x.div_euclid(size), y.div_euclid(size));
+        let local_x = x.rem_euclid(size) as usize;
+        let local_y = y.rem_euclid(size) as usize;
+
+        let Some(chunk_rc) = self.table.get(&chunk_coords) else{
+            return;
+        };
+
+    
+        let mut chunk = chunk_rc.borrow_mut();
+
+        chunk.grid[local_y][local_x] = tile;
+
+        chunk.update_tiles(
+            Rect{x:0, y:0,  w:CHUNK_SIZE, h:CHUNK_SIZE},
+            &Adjacent {nw: None, n: None, ne: None, w: None, e:None, sw:None, s:None, se:None},
+        );
+        chunk.dirty = true;//4 render() 2 reupload
     }
 
     pub fn render(&mut self, render_pass: &mut RenderPass) {
