@@ -206,7 +206,7 @@ pub struct Shop{
 pub struct ShopItem{
     kind: ShopKind,
     icon: AssetKey<GpuTexture>,
-    icon_glow: AssetKey<GpuTexture>,
+    //icon_glow: AssetKey<GpuTexture>,
     name: String,
     cost: Money,
 }impl ShopItem{
