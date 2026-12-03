@@ -60,13 +60,14 @@ pub struct GameRenderer{
         let hud = Hud{asset: hud_asset, size: (800., 64.), pos: (Vector2::new(400.,0.), RenderLayer::Hud), font: font.clone(), buffer: 64. };
         let slot_machine = ren.asset_manager.create_asset("assets/slot_machine.png", load_texture(ren.gc.clone(), "SLOT_MACHINE".into()))?;
         let roulette_table = ren.asset_manager.create_asset("assets/roulette_table.png", load_texture(ren.gc.clone(), "ROULETTE_TABLE".into()))?;
+        let preview_ok = ren.asset_manager.create_asset("assets/preview_ok.png", load_texture(ren.gc.clone(), "PREVIEW_OK".into()))?;
+        let preview_bad = ren.asset_manager.create_asset("assets/preview_bad.png", load_texture(ren.gc.clone(), "PREVIEW_BAD".into()))?;
         let items = vec![
             ShopItem::new(ShopKind::Machine(GameType::Slots(SlotMachine {})), slot_machine, "Slots".to_string(), 100),
             ShopItem::new(ShopKind::Machine(GameType::Roulette(RouletteTable{})), roulette_table, "Roulette".to_string(), 100),
             ShopItem::new(ShopKind::Carpet, slot_machine, "Carpet".to_string(), 10),
         ];
-        let shop = Shop::create(items, shop_bg_asset, font);
-
+        let shop = Shop::create(items, shop_bg_asset, font, preview_ok, preview_bad);
         Ok(
             GameRenderer {
                 ps,
@@ -98,7 +99,7 @@ pub struct GameRenderer{
         ren.atlas_renderer.set_camera(world.view.world_to_cvv(dim));
         self.hud.draw(&mut ren.atlas_renderer, dim, world);
         self.shop.update(&ren.input_manager, world, dim);
-        self.shop.draw(ren,dim);
+        self.shop.draw(ren,dim, world);
 
         for machine in &world.games{
             let (texture, size) = match machine.kind{

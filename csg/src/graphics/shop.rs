@@ -31,16 +31,20 @@ pub struct Shop{
     was_down: bool,
     font: Font,
     bg: AssetKey<GpuTexture>,
+    preview_ok: AssetKey<GpuTexture>,
+    preview_bad: AssetKey<GpuTexture>,
     scale: f32,
     button_size: f32,
 }impl Shop{
-    pub fn create(items: Vec<ShopItem>, bg: AssetKey<GpuTexture>, font: Font)->Self{
+    pub fn create(items: Vec<ShopItem>, bg: AssetKey<GpuTexture>, font: Font, preview_ok: AssetKey<GpuTexture>, preview_bad: AssetKey<GpuTexture>)->Self{
         Self{
             items: items,
             selected: None,
             was_down: false,
             font: font,
             bg: bg,
+            preview_ok: preview_ok,
+            preview_bad: preview_bad,
             scale: 7.,
             button_size: 90.,
         }
@@ -112,7 +116,7 @@ pub struct Shop{
         (Vector2::new(left, top), Vector2::new(screen.0 as f32, screen.1 as f32))
     }
 
-    pub fn draw(&self, ren: &mut Renderer, screen: (u32, u32)){ 
+    pub fn draw(&self, ren: &mut Renderer, screen: (u32, u32), world: &World){ 
         let width = 32. * self.scale;
         let h = 16. * self.scale;
         let left = screen.0 as f32 - width;
@@ -164,6 +168,37 @@ pub struct Shop{
                     RenderLayer::HudText,
                 ),
             );
+        }
+        let Some(i) = self.selected else{
+            return
+        };
+        let cursor = ren.input_manager.cursor();
+        let panel= self.panel_rect(screen);
+        if cursor.x > panel.0.x && cursor.y > panel.0.y{
+            return;
+        }
+        let Some(tile) = View::screen_to_tile(&world.view, screen, cursor) else {
+            return
+        };
+        let item = &self.items[i];
+        let size = item.kind.size();
+
+        let overlay = if Self::can_place(item, tile, world){
+            self.preview_ok
+        }else{
+            self.preview_bad
+        };
+        ren.atlas_renderer.draw_atlas(
+            overlay,
+            UvBox::FULL,
+            (tile, tile + size, RenderLayer::Sprites),
+        );
+
+    }
+    pub fn can_place(item: &ShopItem, tile: Vector2<f32>, world: &World)-> bool{
+        match &item.kind{
+            ShopKind::Machine(game_type) => world.can_place_machine(tile, item.kind.size()).is_some(),
+            ShopKind::Carpet => world.can_place_carpet(tile),
         }
     }
 }
