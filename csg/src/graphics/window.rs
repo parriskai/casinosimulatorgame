@@ -1,11 +1,9 @@
 use crate::{
     graphics::{
-        gamerenderer::GameRenderer,
-        renderer::Renderer
-    },
-    prelude::*,
-    simulation::world::World
+        gamerenderer::GameRenderer, main_menu::MainMenuScreen, renderer::Renderer
+    }, prelude::*, simulation::world::World
 };
+
 // Were going to let this slide
 #[allow(deprecated)]
 use raw_window_handle::{
@@ -28,7 +26,7 @@ use std::sync::Arc;
 
 /// The window, and everything on it
 pub struct Window{
-    gr: GameRenderer,
+    gr: MainMenuScreen,
     
     pub renderer: Renderer,
     surface: Surface<'static>,
@@ -51,7 +49,7 @@ pub struct Window{
         let surface_format = surface.get_configuration().unwrap().format;
         let mut renderer = Renderer::create(gc, surface_format.clone(), vfs);
 
-        let gr = GameRenderer::create(&mut renderer)?;
+        let gr = MainMenuScreen::create(&mut renderer)?;
 
         Ok(
             Window {
@@ -177,6 +175,7 @@ pub struct Window{
             }
         }
     }
+    
     pub fn render(&mut self, world: &mut World){
         // GET Render Target
         let mut reconfigure = false;
@@ -240,7 +239,7 @@ pub struct Window{
                 },
             ).forget_lifetime();
             
-            self.gr.frame(&mut self.renderer, &mut render_pass, world);
+            self.gr.frame(&mut self.renderer, &mut render_pass);
 
             self.renderer.finish(&mut render_pass);
         }

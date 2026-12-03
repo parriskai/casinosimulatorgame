@@ -102,6 +102,8 @@ pub struct InputManager{
     pub fn tick(&mut self, pw: &PWindow){
         let cur = Instant::now();
         self.delta_time = (cur - self.frame_time).as_secs_f64();
+        tracing::info!("{}", 1. / self.delta_time);
+
         self.frame_time = cur;
         self.modifiers = Self::poll_mods(pw);
         self.scale = pw.get_content_scale();

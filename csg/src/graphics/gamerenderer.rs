@@ -58,11 +58,16 @@ pub struct GameRenderer{
         let hud_asset = ren.asset_manager.create_asset("assets/hud.png", load_texture(ren.gc.clone(), "HUD".into()))?;
         let shop_bg_asset = ren.asset_manager.create_asset("assets/menu.png", load_texture(ren.gc.clone(), "BOX_BG".into()))?;
         let hud = Hud{asset: hud_asset, size: (800., 64.), pos: (Vector2::new(400.,0.), RenderLayer::Hud), font: font.clone(), buffer: 64. };
+        
         let slot_machine = ren.asset_manager.create_asset("assets/slot_machine.png", load_texture(ren.gc.clone(), "SLOT_MACHINE".into()))?;
-        let roulette_table = ren.asset_manager.create_asset("assets/roulette_table.png", load_texture(ren.gc.clone(), "ROULETTE_TABLE".into()))?;
+        let slot_machine_highlight = ren.asset_manager.create_asset("assets/slot_machine.png", load_texture(ren.gc.clone(), "SLOT_MACHINE".into()))?;
+        
+        let roulette_table = ren.asset_manager.create_asset("assets/roulette_table_highlight.png", load_texture(ren.gc.clone(), "ROULETTE_TABLE".into()))?;
+        let roulette_table_highlight = ren.asset_manager.create_asset("assets/roulette_table_highlight.png", load_texture(ren.gc.clone(), "ROULETTE_TABLE".into()))?;
+        
         let items = vec![
-            ShopItem::new(GameType::Slots(SlotMachine {}), slot_machine, "Slots".to_string(), 100),
-            ShopItem::new(GameType::Roulette(RouletteTable {}), roulette_table, "Roulette".to_string(), 100),
+            ShopItem::new(GameType::Slots(SlotMachine {}), slot_machine, slot_machine_highlight, "Slots".to_string(), 100),
+            ShopItem::new(GameType::Roulette(RouletteTable {}), roulette_table, roulette_table_highlight, "Roulette".to_string(), 100),
         ];
         let shop = Shop::create(items, shop_bg_asset, font);
 

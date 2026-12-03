@@ -295,6 +295,7 @@ pub struct AtlasRenderer{
             RenderLayer::Clear=>{self.camera},
             RenderLayer::Tile=>{self.camera},
             RenderLayer::Sprites=>{self.camera},
+            RenderLayer::CoinsFalling=>{self.world_to_cvv},
             RenderLayer::Hud=>{self.world_to_cvv},
             RenderLayer::HudText=>{self.world_to_cvv},
             RenderLayer::Debug=>{self.world_to_cvv},

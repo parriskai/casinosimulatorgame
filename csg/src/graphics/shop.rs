@@ -153,15 +153,17 @@ pub struct Shop{
 pub struct ShopItem{
     game_type: GameType,
     icon: AssetKey<GpuTexture>,
+    icon_glow: AssetKey<GpuTexture>,
     name: String,
     cost: Money,
 }impl ShopItem{
-    pub fn new(game_type: GameType, icon: AssetKey<GpuTexture>,name: String, cost: Money) -> Self{
+    pub fn new(game_type: GameType, icon: AssetKey<GpuTexture>, icon_glow: AssetKey<GpuTexture>, name: String, cost: Money) -> Self{
         Self{
-            game_type: game_type,
-            icon: icon,
-            name: name,
-            cost: cost,
+            game_type,
+            icon,
+            icon_glow,
+            name,
+            cost,
         }
     }
 }
