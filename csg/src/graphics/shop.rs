@@ -1,6 +1,6 @@
 use nalgebra::Vector2;
 use crate::simulation::{
-    world::{World, Money, View},
+    world::{World, Money, View, TILE_SIZE},
     casino_games::{GameType, CasinoGame, overlaps},
     chunkmanager::Tile,
 };
@@ -16,6 +16,13 @@ use glfw::{MouseButton};
 pub enum ShopKind{
     Machine(GameType),
     Carpet,
+}impl ShopKind{
+    pub fn size(&self) -> Vector2<f32>{
+        match self{
+            ShopKind::Machine(game_type) => game_type.size(),
+            ShopKind::Carpet => Vector2::new(1., 1.),
+        }
+    }
 }
 
 pub struct Shop{
@@ -74,15 +81,12 @@ pub struct Shop{
 
         match &item.kind{
             ShopKind::Machine(game_type) => {
-                for casino_game in &world.games{
-                    if overlaps(casino_game.pos, casino_game.kind.size(), tile, game_type.size()){
-                        return;
-                    }
-                }
+                if world .can_place_machine(tile, game_type.size()).is_none(){return;}
                 world.house_money -= item.cost;
                 world.games.push(CasinoGame::new(tile, game_type.clone()));
             }
             ShopKind::Carpet => {
+                if !world.can_place_carpet(tile){return;}
                 world.house_money -= item.cost;
                 world.grid.set_tile(tile.x as i32, tile.y as i32, Tile::Carpet(0));
             }

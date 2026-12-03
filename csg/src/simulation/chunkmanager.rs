@@ -648,6 +648,21 @@ pub struct ChunkManager {
         chunk.dirty = true;//4 render() 2 reupload
     }
 
+    pub fn get_tile(&self, x: i32, y: i32) -> Option<Tile>{
+        let size = CHUNK_SIZE as i32;
+
+        let chunk_coords = (x.div_euclid(size), y.div_euclid(size));
+        let local_x = x.rem_euclid(size) as usize;
+        let local_y = y.rem_euclid(size) as usize;
+
+        let Some(chunk_rc) = self.table.get(&chunk_coords) else{
+            return None
+        };
+
+        let mut chunk = chunk_rc.borrow_mut();
+        return Some(chunk.grid[local_y][local_x].clone())
+    }
+
     pub fn render(&mut self, render_pass: &mut RenderPass) {
         render_pass.set_pipeline(&self.pipeline);
 
