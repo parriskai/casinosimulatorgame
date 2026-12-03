@@ -1,11 +1,12 @@
 use nalgebra::{Matrix4, Vector2, Vector3, Vector4};
 use crate::graphics::input_mgr::InputManager;
+use crate::graphics::shop::ShopItem;
 use crate::graphics::{window::Window, RenderLayer};
 use crate::utils::{vec2_to_vec3, coordinate_transform};
 use crate::simulation::chunkmanager::{ChunkManager, CHUNK_SIZE, Tile};
 use crate::prelude::*;
 use super::npc::{Npc, NpcState, DirectionFacing};
-use super::casino_games::{CasinoGame, GameType, SlotMachine, RouletteTable,  Outcome};
+use super::casino_games::{CasinoGame, GameType, SlotMachine, RouletteTable,  Outcome, overlaps};
 use strum::EnumCount;
 
 
@@ -96,9 +97,6 @@ impl World{
                 max_npcs: 30,
                 spawn_timer: 0.0,
                 games: vec![
-                    CasinoGame::new(Vector2::new(800.0 / TILE_SIZE, 200.0 / TILE_SIZE), GameType::Roulette(RouletteTable {})),
-                    CasinoGame::new(Vector2::new(300.0 / TILE_SIZE, 200.0 / TILE_SIZE), GameType::Slots(SlotMachine {})),
-                    CasinoGame::new(Vector2::new(200.0 / TILE_SIZE, 200.0 / TILE_SIZE), GameType::Slots(SlotMachine {})),
                 ],
                 house_money: HOUSE_START_MONEY,
                 reputation: 0.0,
@@ -157,7 +155,7 @@ impl World{
             self.spawn_timer = 0.0;
             self.spawn_npc();
         }
-        
+
         for npc in &mut self.npcs{
             match npc.state{
                 NpcState::WalkingTo{machine} => {
@@ -220,7 +218,50 @@ impl World{
             }
         });
     }
+    pub fn can_place_carpet(&self, tile: Vector2<f32>)->bool{
+        let x = tile.x as i32;
+        let y = tile.y as i32;
+
+        if !matches!(self.grid.get_tile(x,y), Some(Tile::Floor)){
+            return false;
+        }
+
+        for game in &self.games{
+            if overlaps(game.pos, game.kind.size(), tile, Vector2::new(1., 1.)){
+                return false;
+            }
+        }
+
+        let neighbors = [(1, 0), (-1, 0), (0, 1), (0, -1)];
+        for (dx, dy) in neighbors {
+            if matches!(self.grid.get_tile(x + dx, y + dy), Some(Tile::Carpet(_))){
+                return true;
+            }
+        }
+        false
+    }
+    pub fn can_place_machine(&self, pos: Vector2<f32>, size: Vector2<f32>) -> Option<(i32, i32)>{
+        for(x, y) in get_footprint(pos, size){
+            if !matches!(self.grid.get_tile(x,y), Some(Tile::Floor)){
+                return None;
+            }
+        }
+        for casino_game in &self.games{
+            if overlaps(casino_game.pos, casino_game.kind.size(),pos, size){
+                return None;
+            }
+        }
+        for (x, y) in get_footprint(pos, size){
+            for(dx, dy) in [(1, 0), (-1, 0), (0, 1), (0, -1)]{
+                if matches!(self.grid.get_tile(x + dx, y + dy), Some(Tile::Carpet(_))){
+                    return Some((x + dx, y + dy));
+                }
+            }
+        }
+        None
+    }
 }
+
 
 fn move_toward(npc_pos: &mut Vector2<f32>, target: Vector2<f32>, step: f32) -> bool{
     let diff = target - *npc_pos;
@@ -233,3 +274,14 @@ fn move_toward(npc_pos: &mut Vector2<f32>, target: Vector2<f32>, step: f32) -> b
         false
     }
 }
+
+fn get_footprint(pos: Vector2<f32>, size: Vector2<f32>) -> Vec<(i32, i32)>{
+    let mut tiles = Vec::new();
+    for tile_y in (pos.y as i32)..((pos.y + size.y).ceil() as i32){
+        for tile_x in (pos.x as i32)..((pos.x + size.x).ceil() as i32){
+            tiles.push((tile_x, tile_y))
+        }
+    }
+    tiles
+}
+

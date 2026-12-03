@@ -1,7 +1,8 @@
 use nalgebra::Vector2;
 use crate::simulation::{
-    world::{World, Money, View},
+    world::{World, Money, View, TILE_SIZE},
     casino_games::{GameType, CasinoGame, overlaps},
+    chunkmanager::Tile,
 };
 use crate::graphics::{
     RenderLayer, UvBox, 
@@ -12,22 +13,38 @@ use crate::graphics::{
 };
 use glfw::{MouseButton};
 
+pub enum ShopKind{
+    Machine(GameType),
+    Carpet,
+}impl ShopKind{
+    pub fn size(&self) -> Vector2<f32>{
+        match self{
+            ShopKind::Machine(game_type) => game_type.size(),
+            ShopKind::Carpet => Vector2::new(1., 1.),
+        }
+    }
+}
+
 pub struct Shop{
     items: Vec<ShopItem>,
     selected: Option<usize>,
     was_down: bool,
     font: Font,
     bg: AssetKey<GpuTexture>,
+    preview_ok: AssetKey<GpuTexture>,
+    preview_bad: AssetKey<GpuTexture>,
     scale: f32,
     button_size: f32,
 }impl Shop{
-    pub fn create(items: Vec<ShopItem>, bg: AssetKey<GpuTexture>, font: Font)->Self{
+    pub fn create(items: Vec<ShopItem>, bg: AssetKey<GpuTexture>, font: Font, preview_ok: AssetKey<GpuTexture>, preview_bad: AssetKey<GpuTexture>)->Self{
         Self{
             items: items,
             selected: None,
             was_down: false,
             font: font,
             bg: bg,
+            preview_ok: preview_ok,
+            preview_bad: preview_bad,
             scale: 7.,
             button_size: 90.,
         }
@@ -62,16 +79,21 @@ pub struct Shop{
         let Some(i) = self.selected else {return};
         let Some(tile) = View::screen_to_tile(&world.view,screen, input_manager.cursor()) else {return};
         let item = &self.items[i];
-        for casino_game in &world.games{
-            let game_pos = casino_game.pos;
-            if overlaps(game_pos, casino_game.kind.size(), tile, item.game_type.size()){
-               return; 
-            }
+        if world.house_money < item.cost{
+            return;
         }
 
-        if world.house_money >= item.cost{
-            world.house_money -= item.cost; 
-            world.games.push(CasinoGame::new(tile, item.game_type.clone()));
+        match &item.kind{
+            ShopKind::Machine(game_type) => {
+                if world .can_place_machine(tile, game_type.size()).is_none(){return;}
+                world.house_money -= item.cost;
+                world.games.push(CasinoGame::new(tile, game_type.clone()));
+            }
+            ShopKind::Carpet => {
+                if !world.can_place_carpet(tile){return;}
+                world.house_money -= item.cost;
+                world.grid.set_tile(tile.x as i32, tile.y as i32, Tile::Carpet(0));
+            }
         }
         self.selected = None
     }
@@ -94,7 +116,7 @@ pub struct Shop{
         (Vector2::new(left, top), Vector2::new(screen.0 as f32, screen.1 as f32))
     }
 
-    pub fn draw(&self, ren: &mut Renderer, screen: (u32, u32)){ 
+    pub fn draw(&self, ren: &mut Renderer, screen: (u32, u32), world: &World){ 
         let width = 32. * self.scale;
         let h = 16. * self.scale;
         let left = screen.0 as f32 - width;
@@ -147,23 +169,53 @@ pub struct Shop{
                 ),
             );
         }
+        let Some(i) = self.selected else{
+            return
+        };
+        let cursor = ren.input_manager.cursor();
+        let panel= self.panel_rect(screen);
+        if cursor.x > panel.0.x && cursor.y > panel.0.y{
+            return;
+        }
+        let Some(tile) = View::screen_to_tile(&world.view, screen, cursor) else {
+            return
+        };
+        let item = &self.items[i];
+        let size = item.kind.size();
+
+        let overlay = if Self::can_place(item, tile, world){
+            self.preview_ok
+        }else{
+            self.preview_bad
+        };
+        ren.atlas_renderer.draw_atlas(
+            overlay,
+            UvBox::FULL,
+            (tile, tile + size, RenderLayer::Sprites),
+        );
+
+    }
+    pub fn can_place(item: &ShopItem, tile: Vector2<f32>, world: &World)-> bool{
+        match &item.kind{
+            ShopKind::Machine(game_type) => world.can_place_machine(tile, item.kind.size()).is_some(),
+            ShopKind::Carpet => world.can_place_carpet(tile),
+        }
     }
 }
 
 pub struct ShopItem{
-    game_type: GameType,
+    kind: ShopKind,
     icon: AssetKey<GpuTexture>,
     icon_glow: AssetKey<GpuTexture>,
     name: String,
     cost: Money,
 }impl ShopItem{
-    pub fn new(game_type: GameType, icon: AssetKey<GpuTexture>, icon_glow: AssetKey<GpuTexture>, name: String, cost: Money) -> Self{
+    pub fn new(kind: ShopKind, icon: AssetKey<GpuTexture>,name: String, cost: Money) -> Self{
         Self{
-            game_type,
-            icon,
-            icon_glow,
-            name,
-            cost,
+            kind: kind,
+            icon: icon,
+            name: name,
+            cost: cost,
         }
     }
 }

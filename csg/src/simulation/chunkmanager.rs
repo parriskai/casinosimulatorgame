@@ -182,18 +182,15 @@ pub struct Chunk{
     }
 
     fn get(&self, x: usize, y: usize) -> Option<&Tile>{
-        println!("{x}x{y}");
         self.grid.get(y)?.get(x)
     }
 
     fn get_mut(&mut self, x: usize, y: usize) -> Option<&mut Tile>{
-        println!("mut {x}x{y}");
         self.grid.get_mut(y)?.get_mut(x)
     }
 
 
     fn get_or_adj(&self, x: i32, y: i32, adj: &Adjacent<Option<&Chunk>>) -> Option<Tile> {
-        println!("GoA {x}x{y}");
         match (x, y) {
             // NW
             (CHUNK_SIZE_NEG..0, CHUNK_SIZE_NEG..0) =>
@@ -649,6 +646,21 @@ pub struct ChunkManager {
             &Adjacent {nw: None, n: None, ne: None, w: None, e:None, sw:None, s:None, se:None},
         );
         chunk.dirty = true;//4 render() 2 reupload
+    }
+
+    pub fn get_tile(&self, x: i32, y: i32) -> Option<Tile>{
+        let size = CHUNK_SIZE as i32;
+
+        let chunk_coords = (x.div_euclid(size), y.div_euclid(size));
+        let local_x = x.rem_euclid(size) as usize;
+        let local_y = y.rem_euclid(size) as usize;
+
+        let Some(chunk_rc) = self.table.get(&chunk_coords) else{
+            return None
+        };
+
+        let mut chunk = chunk_rc.borrow_mut();
+        return Some(chunk.grid[local_y][local_x].clone())
     }
 
     pub fn render(&mut self, render_pass: &mut RenderPass) {

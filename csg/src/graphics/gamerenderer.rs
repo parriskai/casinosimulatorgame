@@ -13,7 +13,7 @@ use crate::{
             Sprite,
             SpriteInstance
         },
-        shop::{ShopItem, Shop},
+        shop::{ShopItem, Shop, ShopKind},
     }, prelude::*, 
     simulation::{
         world::World,
@@ -65,12 +65,17 @@ pub struct GameRenderer{
         let roulette_table = ren.asset_manager.create_asset("assets/roulette_table_highlight.png", load_texture(ren.gc.clone(), "ROULETTE_TABLE".into()))?;
         let roulette_table_highlight = ren.asset_manager.create_asset("assets/roulette_table_highlight.png", load_texture(ren.gc.clone(), "ROULETTE_TABLE".into()))?;
         
+        let preview_ok = ren.asset_manager.create_asset("assets/preview_ok.png", load_texture(ren.gc.clone(), "PREVIEW_OK".into()))?;
+        
+        let preview_bad = ren.asset_manager.create_asset("assets/preview_bad.png", load_texture(ren.gc.clone(), "PREVIEW_BAD".into()))?;
+        
         let items = vec![
-            ShopItem::new(GameType::Slots(SlotMachine {}), slot_machine, slot_machine_highlight, "Slots".to_string(), 100),
-            ShopItem::new(GameType::Roulette(RouletteTable {}), roulette_table, roulette_table_highlight, "Roulette".to_string(), 100),
+            ShopItem::new(ShopKind::Machine(GameType::Slots(SlotMachine {})), slot_machine, "Slots".to_string(), 100),
+            ShopItem::new(ShopKind::Machine(GameType::Roulette(RouletteTable{})), roulette_table, "Roulette".to_string(), 100),
+            ShopItem::new(ShopKind::Carpet, slot_machine, "Carpet".to_string(), 10),
         ];
-        let shop = Shop::create(items, shop_bg_asset, font);
-
+        
+        let shop = Shop::create(items, shop_bg_asset, font, preview_ok, preview_bad);
         Ok(
             GameRenderer {
                 ps,
@@ -102,7 +107,7 @@ pub struct GameRenderer{
         ren.atlas_renderer.set_camera(world.view.world_to_cvv(dim));
         self.hud.draw(&mut ren.atlas_renderer, dim, world);
         self.shop.update(&ren.input_manager, world, dim);
-        self.shop.draw(ren,dim);
+        self.shop.draw(ren,dim, world);
 
         for machine in &world.games{
             let (texture, size) = match machine.kind{
