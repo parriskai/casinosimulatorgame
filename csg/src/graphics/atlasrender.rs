@@ -36,18 +36,19 @@ use ahash::AHashMap;
 #[derive(Clone, Copy, Debug, Pod, Zeroable)]
 pub struct AtlasInstance{
     pub transform: [[f32; 4]; 4],
-    pub uv: UvBox
+    pub uv: UvBox,
+    pub repeat: [f32; 2]
 } impl AtlasInstance {
     pub fn vertex_layout<'a>() -> wgpu::VertexBufferLayout<'a> {
-        const ATTRIBUTES: &[wgpu::VertexAttribute] =
-            &wgpu::vertex_attr_array![
-                1 => Float32x4,
-                2 => Float32x4,
-                3 => Float32x4,
-                4 => Float32x4,
-                5 => Float32x2,
-                6 => Float32x2,
-            ];
+        const ATTRIBUTES: &[wgpu::VertexAttribute] = &wgpu::vertex_attr_array![
+            1 => Float32x4,
+            2 => Float32x4,
+            3 => Float32x4,
+            4 => Float32x4,
+            5 => Float32x2,
+            6 => Float32x2,
+            7 => Float32x2,
+        ];
 
         wgpu::VertexBufferLayout {
             array_stride:
@@ -310,7 +311,55 @@ pub struct AtlasRenderer{
 
         bucket.instances.push(AtlasInstance {
             transform: transform.into_gmat(),
-            uv
+            uv,
+            repeat: [1.0; 2]
+        });
+    }
+
+    pub fn draw_repeated_atlas(
+        &mut self,
+        tkey: AssetKey<GpuTexture>,
+        uv: UvBox,
+        position: (Vector2<f32>, Vector2<f32>, RenderLayer),
+        count: (f32, f32),
+    ) {
+        #[cfg(any(debug_assertions, feature = "debug_tools"))]
+        {
+            self.debug_draw_lines.push((
+                position.0.clone(),
+                position.1.clone(),
+            ));
+        }
+
+        let bucket = self
+            .buckets
+            .entry((position.2, tkey))
+            .or_insert_with(|| AtlasBucket {
+                instances: Vec::new(),
+                instance_buffer: None,
+            });
+
+        let base = match position.2 {
+            RenderLayer::Clear => self.camera,
+            RenderLayer::Tile => self.camera,
+            RenderLayer::Sprites => self.camera,
+            RenderLayer::CoinsFalling => self.world_to_cvv,
+            RenderLayer::Hud => self.world_to_cvv,
+            RenderLayer::HudText => self.world_to_cvv,
+            RenderLayer::Debug => self.world_to_cvv,
+        };
+
+        let transform = base * coordinate_transform(
+            Vector3::new(-1., -1., 0.),
+            Vector3::new(1., 1., 1.),
+            Vector3::new(position.0.x, position.0.y, position.2 as u8 as f32),
+            Vector3::new(position.1.x, position.1.y, position.2 as u8 as f32),
+        );
+
+        bucket.instances.push(AtlasInstance {
+            transform: transform.into_gmat(),
+            uv,
+            repeat: [count.0, count.1],
         });
     }
 

@@ -1,7 +1,5 @@
 use crate::{
-    graphics::{
-        gamerenderer::GameRenderer, main_menu::MainMenuScreen, renderer::Renderer
-    }, prelude::*, simulation::world::World
+    gamestate::{GameState, GameStateDelta, StateManager}, graphics::renderer::Renderer, prelude::*, simulation::world::World
 };
 
 // Were going to let this slide
@@ -26,8 +24,6 @@ use std::sync::Arc;
 
 /// The window, and everything on it
 pub struct Window{
-    gr: MainMenuScreen,
-    
     pub renderer: Renderer,
     surface: Surface<'static>,
     pub surface_format: TextureFormat,
@@ -47,9 +43,8 @@ pub struct Window{
 
         let (surface, config) = Self::create_surface_unsafe(&gc, &pwindow)?;
         let surface_format = surface.get_configuration().unwrap().format;
-        let mut renderer = Renderer::create(gc, surface_format.clone(), vfs);
 
-        let gr = MainMenuScreen::create(&mut renderer)?;
+        let renderer = Renderer::create(gc, surface_format.clone(), vfs);
 
         Ok(
             Window {
@@ -59,8 +54,7 @@ pub struct Window{
                 surface,
                 surface_format,
                 config,
-                renderer,
-                gr
+                renderer
             }
         )
     }
@@ -95,7 +89,14 @@ pub struct Window{
         };
 
         let capabilities = surface.get_capabilities(&gc.adapter);
-        
+
+        assert!(
+            capabilities.usages.contains(
+                wgpu::TextureUsages::TEXTURE_BINDING
+            ),
+            "Surface does not support sampling swapchain textures"
+        );
+
         let format = capabilities
             .formats
             .iter()
@@ -106,7 +107,7 @@ pub struct Window{
         let size = window.get_framebuffer_size();
 
         let config = wgpu::SurfaceConfiguration {
-            usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
+            usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING,
             format,
             width: size.0.max(1) as u32,
             height: size.1.max(1) as u32,
@@ -176,7 +177,7 @@ pub struct Window{
         }
     }
     
-    pub fn render(&mut self, world: &mut World){
+    pub fn render(&mut self, world: &mut World, sm: &mut StateManager){
         // GET Render Target
         let mut reconfigure = false;
         let output = match self.surface.get_current_texture(){
@@ -185,7 +186,7 @@ pub struct Window{
             CurrentSurfaceTexture::Suboptimal(tex) => {reconfigure = true; tex}
             CurrentSurfaceTexture::Timeout => return,
             CurrentSurfaceTexture::Outdated => {
-                self.reload_framebuffer_size(); 
+                self.reload_framebuffer_size();
                 return;
             }
            cst => panic!("failed to acquire surface texture: {cst:?}"),
@@ -202,50 +203,24 @@ pub struct Window{
         let view = output
             .texture
             .create_view(&wgpu::TextureViewDescriptor::default());
+        
+        self.renderer.swapchain_texture = Some(output.texture.clone());
+        self.renderer.swapchain_view = Some(view);
+ 
+        let late = sm.first_pass(&mut self.renderer, &mut encoder);
 
-        {
-            let mut render_pass = encoder.begin_render_pass(
-                &wgpu::RenderPassDescriptor {
-                    label: Some("Main Render Pass"),
-                    color_attachments: &[Some(
-                        wgpu::RenderPassColorAttachment {
-                            view: &view,
-                            depth_slice: None,
-                            resolve_target: None,
-                            ops: wgpu::Operations {
-                                load: wgpu::LoadOp::Clear(
-                                    wgpu::Color {
-                                        r: 0.,
-                                        g: 0.,
-                                        b: 0.,
-                                        a: 1.0,
-                                    },
-                                ),
-                                store: wgpu::StoreOp::Store,
-                            },
-                        },
-                    )],
-                    depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
-                        view: &self.renderer.depth_view,
-                        depth_ops: Some(wgpu::Operations {
-                            load: wgpu::LoadOp::Clear(1.0),
-                            store: wgpu::StoreOp::Store,
-                        }),
-                        stencil_ops: None,
-                    }),
-                    timestamp_writes: None,
-                    occlusion_query_set: None,
-                    multiview_mask: None,
-                },
-            ).forget_lifetime();
-            
-            self.gr.frame(&mut self.renderer, &mut render_pass);
+        self.renderer.finish(&mut encoder);
 
-            self.renderer.finish(&mut render_pass);
+        if late{
+            sm.late_pass(&mut self.renderer, &mut encoder);
+            self.renderer.finish(&mut encoder);
         }
+
+
 
         self.renderer.gc.queue.submit(Some(encoder.finish()));
         self.renderer.gc.queue.present(output);
+
         if reconfigure{
             self.reload_framebuffer_size();
         }

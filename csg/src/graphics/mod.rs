@@ -2,7 +2,6 @@ pub mod graphicscontrol;
 pub mod gamerenderer;
 pub mod linerenderer;
 pub mod atlasrender;
-pub mod main_menu;
 pub mod input_mgr;
 pub mod renderer;
 pub mod flipbook;

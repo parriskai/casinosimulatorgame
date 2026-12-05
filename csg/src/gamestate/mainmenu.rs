@@ -1,31 +1,38 @@
 use nalgebra::Vector2;
 use rand::{RngExt, rngs::ThreadRng};
-use wgpu::RenderPass;
+use wgpu::{RenderPass, naga::AtomicFunction::Min};
 
 use crate::{
-    graphics::{RenderLayer, UvBox, assets::{gputexture::{GpuTexture, load_texture}, manager::AssetKey}, renderer::Renderer}, prelude::*, utils::UnorderedVec
+    audio::{AudioTrack, PlayingTrack, SoundArray}, gamestate::GameStateDelta, graphics::{RenderLayer, UvBox, assets::{gputexture::{GpuTexture, load_texture}, manager::AssetKey}, renderer::Renderer}, prelude::*, utils::UnorderedVec
 };
 
-pub const MAX_COINS: usize = 200;
+pub const MAX_COINS: usize = 300;
 pub struct MainMenuScreen{
     rng: ThreadRng,
     coin_sprite: AssetKey<GpuTexture>,
-    falling_coins: UnorderedVec<MAX_COINS, FallingCoin>
+    falling_coins: UnorderedVec<MAX_COINS, FallingCoin>,
+
+    main_theme: PlayingTrack,
+    clinks: SoundArray
 } impl MainMenuScreen{
     pub fn create(ren: &mut Renderer) -> GResult<MainMenuScreen>{
         let rng = rand::rng();
         let coin_sprite = ren.asset_manager.create_asset("assets/coin.png", load_texture(ren.gc.clone(), "MMCOIN".into()))?;
-        
+        let main_theme = AudioTrack::create("assets/MainTheme.ogg").unwrap().play(true, 1.0);
+        let clinks = SoundArray::create(vec!["assets/clink1.ogg", "assets/clink2.ogg", "assets/clink3.ogg", "assets/clink4.ogg"]);
+
         Ok(
             MainMenuScreen {
                 rng,
                 coin_sprite,
-                falling_coins: UnorderedVec::new()
+                falling_coins: UnorderedVec::new(),
+                main_theme,
+                clinks
             }
         )
     }
 
-    pub fn tick_coins(&mut self, ren: &mut Renderer){
+    pub fn tick_coins(&mut self, ren: &Renderer){
         let dim= ren.gc.get_dim();
         let dim = (dim.0 as f32, dim.1 as f32);
 
@@ -58,25 +65,41 @@ pub struct MainMenuScreen{
 
             coin.pos += coin.vel * dt;
 
-            if coin.pos.y > dim.1{
-                return false;
-            } else if coin.pos.y > -48. && coin.pos.y < dim.1{
-                ren.atlas_renderer.draw_atlas(
-                    self.coin_sprite, 
-                    UvBox::FULL,
-                    (
-                        coin.pos,
-                        coin.pos + Vector2::new(48., 48.),
-                        RenderLayer::CoinsFalling
-                    )
-                );
-            }
-            return true;
+            return coin.pos.y <= dim.1;
         });
     }
 
-    pub fn frame(&mut self, ren: &mut Renderer, rp: &mut RenderPass){
+    fn render_coins(&self, ren: &mut Renderer){
+        for coin in &self.falling_coins{
+            ren.atlas_renderer.draw_atlas(
+                self.coin_sprite, 
+                UvBox::FULL,
+                (
+                    coin.pos,
+                    coin.pos + Vector2::new(48., 48.),
+                    RenderLayer::CoinsFalling
+                )
+            );
+        }
+    }
+
+    pub fn on_resume(&mut self){
+        self.main_theme.resume();
+    }
+
+    pub fn tick(&mut self, ren: &Renderer) -> GameStateDelta{
         self.tick_coins(ren);
+
+        if ren.input_manager.key_down(&glfw::Key::Enter){
+            self.main_theme.pause();
+            GameStateDelta::Pause
+        } else {
+            GameStateDelta::NoChange
+        }
+    }
+
+    pub fn frame(&mut self, ren: &mut Renderer, rp: &mut RenderPass){
+        self.render_coins(ren);
     }
 }
 

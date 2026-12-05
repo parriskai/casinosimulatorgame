@@ -6,10 +6,7 @@ use crate::{
     }, prelude::*
 };
 use wgpu::{
-    RenderPass,
-    Texture,
-    TextureFormat,
-    TextureView
+    CommandEncoder, RenderPass, Texture, TextureFormat, TextureView
 };
 use std::sync::Arc;
 #[cfg(any(debug_assertions, feature = "debug_tools"))]
@@ -23,6 +20,9 @@ pub struct Renderer{
     
     pub depth_texture: Texture,
     pub depth_view: TextureView,
+
+    pub swapchain_texture: Option<Texture>,
+    pub swapchain_view: Option<TextureView>,
 
     pub input_manager: InputManager,
 
@@ -45,11 +45,17 @@ pub struct Renderer{
 
         Renderer {
             gc,
+
             asset_manager,
             atlas_renderer,
             line_renderer,
+
             depth_texture,
             depth_view,
+
+            swapchain_texture: None,
+            swapchain_view: None,
+
             input_manager,
             #[cfg(any(debug_assertions, feature = "debug_tools"))]
             debug_features
@@ -86,14 +92,42 @@ pub struct Renderer{
         self.line_renderer.update_world_to_cvv();
     }
 
-    pub fn finish(&mut self, rp: &mut RenderPass<'_>){
-        self.atlas_renderer.render_all(rp, &self.asset_manager);
+    pub fn finish(&mut self, encoder: &mut CommandEncoder){
+        let mut render_pass = encoder.begin_render_pass(
+            &wgpu::RenderPassDescriptor {
+                label: None,
+                color_attachments: &[Some(
+                    wgpu::RenderPassColorAttachment {
+                        view: self.swapchain_view.as_ref().unwrap(),
+                        depth_slice: None,
+                        resolve_target: None,
+                        ops: wgpu::Operations {
+                            load: wgpu::LoadOp::Load,
+                            store: wgpu::StoreOp::Store,
+                        },
+                    },
+                )],
+                depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
+                    view: &self.depth_view,
+                    depth_ops: Some(wgpu::Operations {
+                        load: wgpu::LoadOp::Load,
+                        store: wgpu::StoreOp::Store,
+                    }),
+                    stencil_ops: None,
+                }),
+                timestamp_writes: None,
+                occlusion_query_set: None,
+                multiview_mask: None,
+            },
+        );
+        
+        self.atlas_renderer.render_all(&mut render_pass, &self.asset_manager);
         
         #[cfg(any(debug_assertions, feature = "debug_tools"))]
         if self.debug_features.outline_quads{
             self.atlas_renderer.draw_debug_lines(&mut self.line_renderer);
         }
 
-        self.line_renderer.render_all(rp);
+        self.line_renderer.render_all(&mut render_pass);
     }
 }

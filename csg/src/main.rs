@@ -11,10 +11,11 @@ fn main() -> GResult<()>{
     init_tracing();
     
     log_result(||{
-        let mut game = Game::create()?;
-        game.log_info();
-    
-        game.run()},
+            let game = Game::create()?;
+            game.log_info();
+        
+            game.run()
+        },
 
         "Game execution"
     )
