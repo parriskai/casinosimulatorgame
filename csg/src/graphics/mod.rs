@@ -1,6 +1,7 @@
 pub mod graphicscontrol;
 pub mod gamerenderer;
 pub mod linerenderer;
+pub mod buttonstack;
 pub mod atlasrender;
 pub mod input_mgr;
 pub mod renderer;
@@ -9,6 +10,7 @@ pub mod textren;
 pub mod banner;
 pub mod window;
 pub mod sprite;
+pub mod button;
 pub mod box_bg;
 pub mod assets;
 pub mod hud;

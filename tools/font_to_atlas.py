@@ -60,7 +60,7 @@ def main():
 
     for char in chars:
         # bbox is relative to the drawing origin.
-        bbox = font.getbbox(char)
+        bbox = font.getbbox(char, anchor="la")
 
         if bbox is None:
             continue

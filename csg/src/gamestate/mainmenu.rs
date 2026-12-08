@@ -3,7 +3,7 @@ use rand::{RngExt, rngs::ThreadRng};
 use wgpu::{RenderPass, naga::AtomicFunction::Min};
 
 use crate::{
-    audio::{AudioTrack, PlayingTrack, SoundArray}, gamestate::GameStateDelta, graphics::{RenderLayer, UvBox, assets::{gputexture::{GpuTexture, load_texture}, manager::AssetKey}, renderer::Renderer}, prelude::*, utils::UnorderedVec
+    alignment::Align, audio::{AudioTrack, PlayingTrack, SoundArray}, gamestate::GameStateDelta, graphics::{RenderLayer, UvBox, assets::{gputexture::{GpuTexture, load_texture}, manager::AssetKey}, button::Button, renderer::Renderer}, prelude::*, utils::UnorderedVec
 };
 
 pub const MAX_COINS: usize = 300;
@@ -13,13 +13,23 @@ pub struct MainMenuScreen{
     falling_coins: UnorderedVec<MAX_COINS, FallingCoin>,
 
     main_theme: PlayingTrack,
-    clinks: SoundArray
+    new_game: Button,
 } impl MainMenuScreen{
     pub fn create(ren: &mut Renderer) -> GResult<MainMenuScreen>{
         let rng = rand::rng();
         let coin_sprite = ren.asset_manager.create_asset("assets/coin.png", load_texture(ren.gc.clone(), "MMCOIN".into()))?;
         let main_theme = AudioTrack::create("assets/MainTheme.ogg").unwrap().play(true, 1.0);
-        let clinks = SoundArray::create(vec!["assets/clink1.ogg", "assets/clink2.ogg", "assets/clink3.ogg", "assets/clink4.ogg"]);
+
+        let dim = ren.gc.get_dim();
+        let c2c= ((dim.0 * dim.0 + dim.1 * dim.1) as f32).sqrt();
+        println!("{c2c:?}");
+        
+        let new_game = Button::create(
+            ren, 
+            Vector2::new(500., 500.), 
+            Vector2::new(350., 100.) / 2691.572 * c2c, 
+            (1.5, 1.5 / 2691.572 * c2c),
+            (RenderLayer::Hud, RenderLayer::HudText), "New Game".into(), Align::Center)?;
 
         Ok(
             MainMenuScreen {
@@ -27,7 +37,7 @@ pub struct MainMenuScreen{
                 coin_sprite,
                 falling_coins: UnorderedVec::new(),
                 main_theme,
-                clinks
+                new_game,
             }
         )
     }
@@ -90,6 +100,19 @@ pub struct MainMenuScreen{
     pub fn tick(&mut self, ren: &Renderer) -> GameStateDelta{
         self.tick_coins(ren);
 
+        if ren.input_manager.should_reload_fb{
+            let dim = ren.gc.get_dim();
+            let c2c= ((dim.0 * dim.0 + dim.1 * dim.1) as f32).sqrt();
+
+            self.new_game.set_size(Vector2::new(350., 100.) / 2691.572 * c2c); 
+            self.new_game.set_scale((1.5, 1.5 / 2691.572 * c2c));
+            self.new_game.set_pos(Vector2);
+        }
+        
+        if self.new_game.tick(ren){
+            return GameStateDelta::Pause
+        }
+
         if ren.input_manager.key_down(&glfw::Key::Enter){
             self.main_theme.pause();
             GameStateDelta::Pause
@@ -100,6 +123,7 @@ pub struct MainMenuScreen{
 
     pub fn frame(&mut self, ren: &mut Renderer, rp: &mut RenderPass){
         self.render_coins(ren);
+        self.new_game.frame(ren);
     }
 }
 
