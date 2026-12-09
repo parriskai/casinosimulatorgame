@@ -102,13 +102,17 @@ impl World{
                 ],
                 house_money: HOUSE_START_MONEY,
                 reputation: 0.0,
-                entrance: Vector2::new(0.0, 0.0),
+                entrance: Vector2::new(0.0, 1.0),
                 view: View { center: Vector2::new(CHUNK_SIZE as f32 / 2., CHUNK_SIZE as f32 / 2.)},
                 grid
             };
         let camera = world.view.world_to_cvv(ren.gc.get_dim());
         world.grid.set_transform(&camera);
         world.grid.create_chunk((0,0));
+        world.grid.set_tile(0, 0, Tile::Door);
+        for x in 1..=16{
+            world.grid.set_tile(x, 0, Tile::Wall);
+        }
         for x in 0..=AISLE_END{
             world.grid.set_tile(x, world.entrance.y as i32, Tile::Carpet(0));
         }

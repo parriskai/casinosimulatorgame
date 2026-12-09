@@ -49,13 +49,17 @@ pub enum Tile{
     #[default]
     None,
     Floor,
+    Wall,
+    Door,
     Carpet(usize),
 } impl Tile{
     fn index(&self) -> u32{
         match self{
             Tile::None => 0,
             Tile::Floor => 1,
-            Tile::Carpet(frame) => 2 + *frame as u32
+            Tile::Wall => 2,
+            Tile::Door => 3,
+            Tile::Carpet(frame) => 4 + *frame as u32
         }
     }
     
@@ -65,8 +69,12 @@ pub enum Tile{
             ("none", 0) => Some(0),
             // 1
             ("floor", 0) => Some(1),
-            // 2..257
-            ("carpet", 0..256) => Some(frame + 2),
+            // 2
+            ("wall", 0) => Some(2),
+
+            ("door", 0) => Some(3),
+            // 4..259
+            ("carpet", 0..256) => Some(frame + 4),
             _ => None
         }
     }
@@ -82,6 +90,8 @@ pub enum Tile{
         match self{
             Tile::None => {}
             Tile::Floor => {}
+            Tile::Wall => {}
+            Tile::Door => {}
             Tile::Carpet(index) => {
                 for (bit, adj) in [adjacent.n, adjacent.ne, adjacent.e, adjacent.se, adjacent.s, adjacent.sw, adjacent.w, adjacent.nw].iter().enumerate(){
                     index.set_bit(

@@ -6,6 +6,12 @@
         },
         "floor": {
             "file": "tiles/floor.png"
+        },
+        "wall": {
+            "file": "tiles/wall.png"
+        },
+        "door": {
+            "file": "tiles/door.png"
         }
     },
     "include": [

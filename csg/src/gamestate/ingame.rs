@@ -105,7 +105,6 @@ pub struct GameRenderer{
         if ren.input_manager.key_down(&Key::Right){
             self.pi.pos.x += mspeed;
             self.pi.state = Player::East;
-            println!("plr: {:?}", self.pi.pos)
         } else if ren.input_manager.key_down(&Key::Left){
             self.pi.pos.x -= mspeed;
             self.pi.state = Player::West;

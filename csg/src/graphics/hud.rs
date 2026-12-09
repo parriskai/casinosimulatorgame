@@ -49,7 +49,7 @@ pub struct Hud{
         );
         self.font.write_text(
             &text,
-            local_pos + Vector2::new(self.buffer, 14.),
+            local_pos + Vector2::new(self.buffer, 5.),
             1.,
             RenderLayer::HudText,
             ar,
