@@ -166,8 +166,13 @@ pub struct StateManager{
                         }
                     }
                 );
-                self.data.main_menu_screen.on_resume();
                 
+                match self.current_state{
+                    GameState::InGame => self.data.game_renderer.on_resume(),
+                    GameState::MainMenu => self.data.game_renderer.on_resume(),
+                    _ => {}
+                }
+
                 tracing::info!("Unpaused");
                 false
             }
@@ -179,6 +184,7 @@ pub struct StateManager{
                 self.data.create_world(ren);
 
                 self.current_state = GameState::InGame;
+                self.data.game_renderer.on_resume();
 
                 false
             }
@@ -189,6 +195,7 @@ pub struct StateManager{
                 self.data.create_world(ren);
 
                 self.current_state = GameState::InGame;
+                self.data.game_renderer.on_resume();
 
                 false
             }
@@ -197,6 +204,8 @@ pub struct StateManager{
                 ren.input_manager.surpress_all();
                 
                 self.current_state = GameState::MainMenu;
+                self.data.main_menu_screen.on_resume();
+                
                 false
             }
 

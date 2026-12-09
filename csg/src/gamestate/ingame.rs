@@ -1,5 +1,5 @@
 use crate::{
-    aabb::AABB, gamestate::GameStateDelta, graphics::{
+    aabb::AABB, audio::{AudioTrack, PlayingTrack}, gamestate::GameStateDelta, graphics::{
         RenderLayer, UvBox, assets::{
             gputexture::{
                 GpuTexture,
@@ -38,7 +38,9 @@ pub struct GameRenderer{
     slot_machine: AssetKey<GpuTexture>,
     roulette_table: AssetKey<GpuTexture>,
     shop: Shop,
-    first_world_frame: bool
+    first_world_frame: bool,
+
+    ambient_audio: PlayingTrack
 } impl GameRenderer {
     pub fn create(ren: &mut Renderer) -> GResult<GameRenderer>{
         let atlas  =ren.asset_manager.create_asset("assets/player.png", load_texture(ren.gc.clone(), "PLAYER".into()))?;
@@ -70,6 +72,9 @@ pub struct GameRenderer{
         
         let shop = Shop::create(items, shop_bg_asset, font, preview_ok, preview_bad);
 
+        let ambient_audio = AudioTrack::create("assets/ambient.ogg").unwrap().play(true, 0.5);
+        ambient_audio.pause();
+
         Ok(
             GameRenderer {
                 ps,
@@ -78,13 +83,19 @@ pub struct GameRenderer{
                 shop,
                 slot_machine,
                 roulette_table,
-                first_world_frame: true
+                first_world_frame: true,
+                ambient_audio
             }
         )
     }
 
+    pub fn on_resume(&mut self){
+        self.ambient_audio.resume();
+    }
+
     pub fn tick(&mut self, ren: &Renderer, world: &mut World) -> GameStateDelta{
         if ren.input_manager.key_down(&Key::Escape){
+            self.ambient_audio.pause();
             return GameStateDelta::Pause
         }
 
