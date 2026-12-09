@@ -8,19 +8,19 @@ pub enum DirectionFacing{
     East,
     West,
 }
+
 impl DirectionFacing{
     pub fn from_diff(v: Vector2<f32>)->DirectionFacing{
-        if v.x <= 0.{
-            if v.y <= 0.{
-                return DirectionFacing::South;
-            }else if v.y >= 0.{
-                return DirectionFacing::North;
-            }
-            return DirectionFacing::West;
+        if v.x.abs() > v.y.abs(){
+            if v.x > 0.{DirectionFacing::East}else{DirectionFacing::West}
+        }else if v.y > 0.{
+            DirectionFacing::South
+        }else{
+            DirectionFacing::North
         }
-        DirectionFacing::East
     }
 }
+
 
 pub enum NpcState{
     WalkingTo{machine: usize},
@@ -38,7 +38,8 @@ pub struct Npc{
     pub cheater: bool,              
     pub suspicion: f64,             // if cheating, goes up small amount every play. goes up more
     pub win_streak: i64,
-    pub winnings: Money             // Amount of money won from casino, so know how much to take
-                                    // back if they are caught. 
+    pub winnings: Money,            // Amount of money won from casino, so know how much to take
+                                    // back if they are caught.
+    pub path: Vec<(i32, i32)>,
 }
 

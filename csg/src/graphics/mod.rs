@@ -50,13 +50,13 @@ pub enum RenderLayer{
 
     Tile,
     
+    Sprites,
+    
     CoinsFalling,
     
     Hud,
     
     HudText,
-    
-    Sprites,
     
     /// Debug layer, rendered above everything else
     Debug,

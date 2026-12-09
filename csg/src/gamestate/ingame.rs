@@ -8,7 +8,8 @@ use crate::{
             manager::AssetKey
         }, hud::Hud, renderer::Renderer, shop::{Shop, ShopItem, ShopKind}, sprite::{
             Sprite,
-            SpriteInstance
+            SpriteInstance,
+            SpriteJSON
         }, textren::{AtlasJSON, Font},
     }, prelude::*, simulation::{
         casino_games::{GameType, RouletteTable, SlotMachine}, npc::DirectionFacing, world::{TILE_SIZE, World},
@@ -58,6 +59,7 @@ pub struct GameRenderer{
         //let slot_machine_highlight = ren.asset_manager.create_asset("assets/slot_machine.png", load_texture(ren.gc.clone(), "SLOT_MACHINE".into()))?;
         
         let roulette_table = ren.asset_manager.create_asset("assets/roulette_table.png", load_texture(ren.gc.clone(), "ROULETTE_TABLE".into()))?;
+        let carpet = ren.asset_manager.create_asset("assets/carpet-temp-quads.png", load_texture(ren.gc.clone(), "CARPET".into()))?;
         //let roulette_table_highlight = ren.asset_manager.create_asset("assets/roulette_table.png", load_texture(ren.gc.clone(), "ROULETTE_TABLE".into()))?;
         
         let preview_ok = ren.asset_manager.create_asset("assets/preview_ok.png", load_texture(ren.gc.clone(), "PREVIEW_OK".into()))?;
@@ -67,7 +69,7 @@ pub struct GameRenderer{
         let items = vec![
             ShopItem::new(ShopKind::Machine(GameType::Slots(SlotMachine {})), slot_machine, "Slots".to_string(), 100),
             ShopItem::new(ShopKind::Machine(GameType::Roulette(RouletteTable{})), roulette_table, "Roulette".to_string(), 100),
-            ShopItem::new(ShopKind::Carpet, slot_machine, "Carpet".to_string(), 10),
+            ShopItem::new(ShopKind::Carpet, carpet, "Carpet".to_string(), 10),
         ];
         
         let shop = Shop::create(items, shop_bg_asset, font, preview_ok, preview_bad);
@@ -139,6 +141,7 @@ pub struct GameRenderer{
             ren.atlas_renderer.draw_atlas(texture, UvBox::FULL, (machine_pos, machine_pos + size, RenderLayer::Tile));
         }
 
+        let npc_height = ren.asset_manager.get_asset_or_default(self.ps.json).unwrap().size().y * SPRITE_SCALE;
         for npc in &world.npcs{
             let direction_facing = match npc.facing{
                 DirectionFacing::North => Player::North,
@@ -147,7 +150,7 @@ pub struct GameRenderer{
                 DirectionFacing::West => Player::West,
 
             };
-            let npc_instance = SpriteInstance::create(SPRITE_SCALE, npc.pos, RenderLayer::Sprites, direction_facing); 
+            let npc_instance = SpriteInstance::create(SPRITE_SCALE, npc.pos - Vector2::new(0., npc_height - 1.), RenderLayer::Sprites, direction_facing); 
             npc_instance.render(&self.ps, ren);
 
         }

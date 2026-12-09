@@ -9,6 +9,7 @@ use crate::prelude::*;
 use super::npc::{Npc, NpcState, DirectionFacing};
 use super::casino_games::{CasinoGame, GameType, SlotMachine, RouletteTable,  Outcome, overlaps};
 use strum::EnumCount;
+use std::collections::{HashMap, VecDeque};
 
 
 const HOUSE_START_MONEY: Money = 3000;
@@ -133,18 +134,24 @@ impl World{
             let pick= rand::random_range(0..unoccupied_games.len());
             game_idx = Some(unoccupied_games[pick]);
         }
+        let idx = game_idx.unwrap();
+        let start = (self.entrance.x as i32, self.entrance.y as i32);
+        let Some(path) = find_path(&self.grid, start, self.games[idx].access) else{
+            return
+        };
 
-        self.games[game_idx.unwrap()].occupied = true;
+        self.games[idx].occupied = true;
         let new_npc = Npc{
             pos: self.entrance,
             facing: DirectionFacing::East, 
             wallet: rand::random_range(WALLET_MIN..WALLET_MAX),
-            state: NpcState::WalkingTo{machine: game_idx.unwrap()},
+            state: NpcState::WalkingTo{machine: idx},
             game_prefs: vec![1; self.games.len()],
             cheater: rand::random_bool(CHEATER_RATE),
             suspicion: 0.,
             win_streak: 0, 
             winnings: 0,
+            path: path,
         };
         self.npcs.push(new_npc);
     }
@@ -163,16 +170,21 @@ impl World{
         for npc in &mut self.npcs{
             match npc.state{
                 NpcState::WalkingTo{machine} => {
-                    let target = self.games[machine].pos;
-                    let diff = target - npc.pos;
-                    npc.facing = DirectionFacing::from_diff(diff);
+                    let Some(&(tx, ty)) = npc.path.last() else{
+                        npc.state = NpcState::Playing{machine, timer: 0.0};
+                        continue;
+                    };
+                    let target = Vector2::new(tx as f32, ty as f32);
+                    npc.facing = DirectionFacing::from_diff(target - npc.pos);
 
                     if move_toward(&mut npc.pos, target, dt * WALK_SPEED){
-                        npc.state = NpcState::Playing{machine, timer: 0.0};
+                        npc.path.pop();
                     }
                 }
                 NpcState::Playing{machine, timer} => {
-                    npc.facing = DirectionFacing::North;
+                    let game = &self.games[machine];
+                    let center = game.pos + game.kind.size() / 2.;
+                    npc.facing = DirectionFacing::from_diff(center - (npc.pos + Vector2::new(0.5, 0.5)));
 
                     let timer = timer + dt;
                     if timer < self.games[machine].time_to_play{
@@ -181,6 +193,8 @@ impl World{
                     }
                     if npc.wallet < MIN_BET{
                         self.games[machine].occupied = false;
+                        let exit = (self.entrance.x as i32, self.entrance.y as i32);
+                        npc.path = find_path(&self.grid, self.games[machine].access, exit).unwrap_or_default();
                         npc.state = NpcState::Leaving;
                         continue;
                     }
@@ -206,9 +220,14 @@ impl World{
                     npc.state = NpcState::Playing{machine, timer: 0.0}
                 }
                 NpcState::Leaving=> {
-                    let target = self.entrance;
-                    if move_toward(&mut npc.pos, target, dt * WALK_SPEED){
+                    let Some(&(tx, ty)) = npc.path.last() else{
                         npc.state = NpcState::Gone;
+                        continue;
+                    };
+                    let target = Vector2::new(tx as f32, ty as f32);
+                    npc.facing = DirectionFacing::from_diff(target - npc.pos);
+                    if move_toward(&mut npc.pos, target, dt * WALK_SPEED){
+                        npc.path.pop();
                     }
                 }
                 NpcState::Gone => {}
@@ -277,6 +296,33 @@ fn move_toward(npc_pos: &mut Vector2<f32>, target: Vector2<f32>, step: f32) -> b
         *npc_pos += diff / dist * step;
         false
     }
+}
+
+fn find_path(grid: &ChunkManager, start: (i32, i32), goal: (i32, i32)) -> Option<Vec<(i32, i32)>>{
+    let mut queue = VecDeque::new();
+    let mut came_from: HashMap<(i32, i32), (i32, i32)> = HashMap::new();
+    queue.push_back(start);
+    came_from.insert(start, start);
+
+    while let Some(cur) = queue.pop_front(){
+        if cur == goal{
+            let mut path = Vec::new();
+            let mut t = goal;
+            while t != start{
+                path.push(t);
+                t = came_from[&t];
+            }
+            return Some(path);
+        }
+        for (dx, dy) in [(1, 0), (-1, 0), (0, 1), (0, -1)]{
+            let next = (cur.0 + dx, cur.1 + dy);
+            if came_from.contains_key(&next) {continue;}
+            if !matches!(grid.get_tile(next.0, next.1), Some(Tile::Carpet(_))){continue;}
+            came_from.insert(next, cur);
+            queue.push_back(next);
+        }
+    }
+    None
 }
 
 fn get_footprint(pos: Vector2<f32>, size: Vector2<f32>) -> Vec<(i32, i32)>{
