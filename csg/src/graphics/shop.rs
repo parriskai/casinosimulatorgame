@@ -89,9 +89,9 @@ pub struct Shop{
 
         match &item.kind{
             ShopKind::Machine(game_type) => {
-                if world .can_place_machine(tile, game_type.size()).is_none(){return;}
+                let Some(access) = world.can_place_machine(tile, game_type.size()) else {return};
                 world.house_money -= item.cost;
-                world.games.push(CasinoGame::new(tile, game_type.clone()));
+                world.games.push(CasinoGame::new(tile, game_type.clone(), access));
             }
             ShopKind::Carpet => {
                 if !world.can_place_carpet(tile){return;}

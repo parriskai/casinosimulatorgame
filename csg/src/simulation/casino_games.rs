@@ -12,6 +12,7 @@ pub struct CasinoGame{
     pub win_chance: f64,
     pub occupied: bool,
     pub time_to_play: f32,
+    pub access: (i32, i32),
 }
 
 #[derive(Clone)]
@@ -70,7 +71,7 @@ impl CasinoGame{
         }
 
     }
-    pub fn new(pos: Vector2<f32>, kind: GameType) -> Self{
+    pub fn new(pos: Vector2<f32>, kind: GameType, access: (i32, i32)) -> Self{
         let win_chance = kind.win_chance();
         Self{
             pos: pos,
@@ -78,6 +79,7 @@ impl CasinoGame{
             win_chance: win_chance,
             occupied: false,
             time_to_play: 3.0,
+            access: access,
         }
     }
 }
