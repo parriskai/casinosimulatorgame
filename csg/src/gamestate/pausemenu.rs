@@ -88,7 +88,7 @@ pub struct PauseMenuScreen{
     }
 
     pub fn tick(&mut self, ren: &Renderer) -> GameStateDelta{
-        if ren.input_manager.key_down(&Key::LeftControl){
+        if ren.input_manager.key_down(&Key::Escape){
             return GameStateDelta::Unpause;
         }
 
@@ -169,7 +169,7 @@ impl Default for PostProcessSettings {
             blur_radius: 10.0,
             blur_sigma: 2.0,
             vignette_strength: 1.0,
-            chromatic_aberration: 5.0,
+            chromatic_aberration: 10.0,
             brightness: 1.25,
         }
     }
