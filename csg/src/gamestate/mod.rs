@@ -1,15 +1,16 @@
-use crate::{gamestate::{mainmenu::MainMenuScreen, pausemenu::PauseMenuScreen}, graphics::renderer::Renderer, prelude::*};
+use std::time::Duration;
+
+use crate::{gamestate::{ingame::GameRenderer, mainmenu::MainMenuScreen, pausemenu::PauseMenuScreen}, graphics::renderer::Renderer, prelude::*, simulation::world::World};
 use wgpu::{CommandEncoder, RenderPass};
 pub mod pausemenu;
 pub mod mainmenu;
+pub mod ingame;
 
 #[derive(Debug)]
 pub enum GameState{
     MainMenu,
 
-    BuildingStage,
-    BuisnessHours,
-    Payday,
+    InGame,
 
     PauseScreen(Box<GameState>),
 }
@@ -20,20 +21,43 @@ pub enum GameStateDelta{
 
     Pause,
     Unpause,
+
+    CreateGame,
+    StartGame,
+    QuitGame,
+
+    Quit,
 }
 
 pub struct GameStateData{
     main_menu_screen: MainMenuScreen,
-    pause_menu_screen: PauseMenuScreen
+    pause_menu_screen: PauseMenuScreen,
+    game_renderer: GameRenderer,
+    world: Option<World>,
 } impl GameStateData{
     fn create(ren: &mut Renderer) -> GResult<GameStateData>{
         let main_menu_screen = MainMenuScreen::create(ren)?;
-        let pause_menu_screen = PauseMenuScreen::create(ren);
+        let pause_menu_screen = PauseMenuScreen::create(ren)?;
+        let game_renderer = GameRenderer::create(ren)?;
 
         Ok(GameStateData{
             main_menu_screen,
-            pause_menu_screen
+            pause_menu_screen,
+            game_renderer,
+            world: None,
         })
+    }
+
+    fn create_world(&mut self, ren: &mut Renderer){
+        if self.world.is_none(){
+            self.world = Some(World::create(ren).unwrap())
+        }
+    }
+
+    fn destroy_world(&mut self){
+        if self.world.is_some(){
+            self.world = None;
+        }
     }
 
     // Moved here to prevent aliasing errors
@@ -48,6 +72,10 @@ pub struct GameStateData{
                 //self.tick_state(_inner, ren);
                 
                 self.pause_menu_screen.tick(ren)
+            }
+
+            GameState::InGame => {
+                self.game_renderer.tick(ren, self.world.as_mut().unwrap())
             }
 
             _ => {
@@ -70,6 +98,11 @@ pub struct GameStateData{
                 true //Pause screen renders late
             }
 
+            GameState::InGame => {
+                self.game_renderer.frame(ren, rp, self.world.as_mut().unwrap());
+
+                false
+            }
             _ => {
                 false
             }
@@ -102,22 +135,27 @@ pub struct StateManager{
         )
     }
 
-    pub fn tick(&mut self, ren: &Renderer){
+    pub fn tick(&mut self, ren: &mut Renderer) -> bool{
         let gsd = self.data.tick_state(&self.current_state, ren);
 
         match gsd{
-            GameStateDelta::NoChange => {}
+            GameStateDelta::NoChange => false,
 
             GameStateDelta::Pause => {
+                ren.input_manager.surpress_all();
+
                 replace_with::replace_with(
                     &mut self.current_state, 
                     || {tracing::error!(target: "GameStateManager", "Unknown statechange error!!!!!"); GameState::MainMenu}, 
                     |old_gs| GameState::PauseScreen(Box::new(old_gs))
                 );
                 tracing::info!("Paused");
+                false
             }
 
             GameStateDelta::Unpause => {
+                ren.input_manager.surpress_all();
+
                 replace_with::replace_with(
                     &mut self.current_state, 
                     || {tracing::error!(target: "GameStateManager", "Unknown statechange error!!!!!"); GameState::MainMenu}, 
@@ -131,11 +169,45 @@ pub struct StateManager{
                 self.data.main_menu_screen.on_resume();
                 
                 tracing::info!("Unpaused");
+                false
+            }
+
+            GameStateDelta::CreateGame => {
+                ren.input_manager.surpress_all();
+
+                self.data.destroy_world();
+                self.data.create_world(ren);
+
+                self.current_state = GameState::InGame;
+
+                false
+            }
+            
+            GameStateDelta::StartGame => {
+                ren.input_manager.surpress_all();
+
+                self.data.create_world(ren);
+
+                self.current_state = GameState::InGame;
+
+                false
+            }
+
+            GameStateDelta::QuitGame => {
+                ren.input_manager.surpress_all();
+                
+                self.current_state = GameState::MainMenu;
+                false
+            }
+
+            GameStateDelta::Quit => {
+                true
             }
 
             #[allow(unreachable_patterns)]
             gsd => {
                 tracing::error!(target: "GameStateManager", "Gamestate delta {gsd:?} unhandled!");
+                false
             }
         }
     }
@@ -173,6 +245,26 @@ pub struct StateManager{
     }
 
     pub fn late_pass(&mut self, ren: &mut Renderer, encoder: &mut CommandEncoder){
+        let clear_depth_buffer = encoder.begin_render_pass(
+            &wgpu::RenderPassDescriptor {
+                label: Some("StateMGR First Render Pass"),
+                color_attachments: &[],
+                depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
+                    view: &ren.depth_view,
+                    depth_ops: Some(wgpu::Operations {
+                        load: wgpu::LoadOp::Clear(1.0),
+                        store: wgpu::StoreOp::Store,
+                    }),
+                    stencil_ops: None,
+                }),
+                timestamp_writes: None,
+                occlusion_query_set: None,
+                multiview_mask: None,
+            },
+        );
+
+        drop(clear_depth_buffer);
+
         self.data.state_late_render(&self.current_state, ren, encoder);
     }
 }

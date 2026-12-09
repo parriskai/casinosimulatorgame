@@ -274,16 +274,13 @@ pub struct Chunk{
 
     fn update_tiles(&mut self, rect: Rect<usize>, adj: &Adjacent<Option<&Chunk>>){
         for y in rect.y_iter(){
-            println!("Construct ADJ {y}");
             let mut t_adj = Adjacent::construct_from_fn_offset(|dx, dy| {
                 self.get_or_adj(rect.x as i32 + dx, y as i32 + dy, adj)
             });
             for x in rect.x_iter(){
-                println!("Get center {x}x{y}");
                 let c = self.get_mut(x, y).unwrap();
                 c.update(&t_adj);
 
-                println!("Get move");
                 t_adj.move_east(
                     Some(c.clone()),
                     self.get_or_adj(x as i32 + 2, y as i32 - 1, adj),

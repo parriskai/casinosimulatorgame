@@ -123,6 +123,7 @@ pub struct Font{
 
         let mut preveious: Option<(f32,&AtlasGlyph)> = None;
 
+        let mut max_gh = 0;
         for chr in text.chars(){
             let glyph = self.mapping.get(&chr).unwrap_or(&self.missing);
             let kerning = if let Some((_, prev)) = preveious{prev.kerning.get(&chr).cloned().unwrap_or(0.0) * 1.5} else {0.0};
@@ -130,6 +131,10 @@ pub struct Font{
             let topleft = pos + Vector2::new(glyph.offset_x as f32 + kerning, glyph.offset_y as f32) * scale;
             
             let glyph_aabb = AABB::min_size(topleft, Vector2::new(glyph.glyph_width as f32, glyph.glyph_height as f32) * scale);
+
+            if glyph.glyph_height as i32 - glyph.offset_y > max_gh{
+                max_gh = glyph.glyph_height as i32 - glyph.offset_y;
+            }
 
             if let Some((offset, i_lr)) = &mut lr{
                 glyph_aabb.shifted(*offset).draw_debug_box(*i_lr, [0.0, 1.0, 1.0, 1.0]);
@@ -145,8 +150,9 @@ pub struct Font{
             preveious = Some((kerning, glyph));
         }
 
-        aabb.unwrap()
-
+        let mut aabb = aabb.unwrap();
+        aabb.max.y = aabb.min.y + max_gh as f32 * scale;
+        aabb
     }
 
     pub fn write_text(&self, text: &str, mut pos: Vector2<f32>, scale: f32, layer: RenderLayer, ar: &mut AtlasRenderer){

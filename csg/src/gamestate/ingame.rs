@@ -1,25 +1,17 @@
 use crate::{
-    graphics::{
+    gamestate::GameStateDelta, graphics::{
         RenderLayer, UvBox, assets::{
             gputexture::{
                 GpuTexture,
                 load_texture
             },
             manager::AssetKey
-        }, renderer::Renderer, 
-        hud::Hud,
-        textren::{AtlasJSON, Font},
-        sprite::{
+        }, hud::Hud, renderer::Renderer, shop::{Shop, ShopItem, ShopKind}, sprite::{
             Sprite,
             SpriteInstance
-        },
-        shop::{ShopItem, Shop, ShopKind},
-    }, prelude::*, 
-    simulation::{
-        world::World,
-        npc::{DirectionFacing},
-        casino_games::{GameType, RouletteTable, SlotMachine},
-        world::TILE_SIZE,
+        }, textren::{AtlasJSON, Font},
+    }, prelude::*, simulation::{
+        casino_games::{GameType, RouletteTable, SlotMachine}, npc::DirectionFacing, world::{TILE_SIZE, World},
     }
 };
 
@@ -51,7 +43,7 @@ pub struct GameRenderer{
         let atlas  =ren.asset_manager.create_asset("assets/player.png", load_texture(ren.gc.clone(), "PLAYER".into()))?;
         let player_json = ren.asset_manager.create_json_asset("assets/player.json")?;
         let ps = Sprite::create(atlas, player_json);
-        let pi = SpriteInstance::create(SPRITE_SCALE, Vector2::zeros(), super::RenderLayer::Sprites, Player::South);
+        let pi = SpriteInstance::create(SPRITE_SCALE, Vector2::zeros(), RenderLayer::Sprites, Player::South);
         let font_texture = ren.asset_manager.create_asset("assets/pixelta.png", load_texture(ren.gc.clone(), "FONT".into()))?;
         let font_json: AtlasJSON = serde_json::from_str(include_str!("../../../generated-assets/pixelta.json")).map_err(|_| GError::GenericErrror)?;
         let font = Font::create(font_json, font_texture);
@@ -60,10 +52,10 @@ pub struct GameRenderer{
         let hud = Hud{asset: hud_asset, size: (800., 64.), pos: (Vector2::new(400.,0.), RenderLayer::Hud), font: font.clone(), buffer: 64. };
         
         let slot_machine = ren.asset_manager.create_asset("assets/slot_machine.png", load_texture(ren.gc.clone(), "SLOT_MACHINE".into()))?;
-        let slot_machine_highlight = ren.asset_manager.create_asset("assets/slot_machine.png", load_texture(ren.gc.clone(), "SLOT_MACHINE".into()))?;
+        //let slot_machine_highlight = ren.asset_manager.create_asset("assets/slot_machine.png", load_texture(ren.gc.clone(), "SLOT_MACHINE".into()))?;
         
-        let roulette_table = ren.asset_manager.create_asset("assets/roulette_table_highlight.png", load_texture(ren.gc.clone(), "ROULETTE_TABLE".into()))?;
-        let roulette_table_highlight = ren.asset_manager.create_asset("assets/roulette_table_highlight.png", load_texture(ren.gc.clone(), "ROULETTE_TABLE".into()))?;
+        let roulette_table = ren.asset_manager.create_asset("assets/roulette_table.png", load_texture(ren.gc.clone(), "ROULETTE_TABLE".into()))?;
+        //let roulette_table_highlight = ren.asset_manager.create_asset("assets/roulette_table.png", load_texture(ren.gc.clone(), "ROULETTE_TABLE".into()))?;
         
         let preview_ok = ren.asset_manager.create_asset("assets/preview_ok.png", load_texture(ren.gc.clone(), "PREVIEW_OK".into()))?;
         
@@ -87,7 +79,12 @@ pub struct GameRenderer{
             }
         )
     }
-    pub fn frame(&mut self, ren: &mut Renderer, rp: &mut RenderPass, world: &mut World){
+
+    pub fn tick(&mut self, ren: &Renderer, world: &mut World) -> GameStateDelta{
+        if ren.input_manager.key_down(&Key::Escape){
+            return GameStateDelta::Pause
+        }
+        
         let mspeed = 10. * ren.input_manager.get_delta_time() as f32;
         if ren.input_manager.key_down(&Key::Right){
             self.pi.pos.x += mspeed;
@@ -104,9 +101,19 @@ pub struct GameRenderer{
         }
 
         let dim = ren.gc.get_dim();
-        ren.atlas_renderer.set_camera(world.view.world_to_cvv(dim));
-        self.hud.draw(&mut ren.atlas_renderer, dim, world);
+
+        world.update(&ren.input_manager, dim);
         self.shop.update(&ren.input_manager, world, dim);
+
+        GameStateDelta::NoChange
+    }
+    pub fn frame(&mut self, ren: &mut Renderer, rp: &mut RenderPass, world: &mut World){
+        let dim = ren.gc.get_dim();
+        if ren.input_manager.should_reload_fb{
+            ren.atlas_renderer.set_camera(world.view.world_to_cvv(dim));
+        }
+
+        self.hud.draw(&mut ren.atlas_renderer, dim, world);
         self.shop.draw(ren,dim, world);
 
         for machine in &world.games{
@@ -126,7 +133,7 @@ pub struct GameRenderer{
                 DirectionFacing::West => Player::West,
 
             };
-            let npc_instance = SpriteInstance::create(SPRITE_SCALE, npc.pos, super::RenderLayer::Sprites, direction_facing); 
+            let npc_instance = SpriteInstance::create(SPRITE_SCALE, npc.pos, RenderLayer::Sprites, direction_facing); 
             npc_instance.render(&self.ps, ren);
 
         }

@@ -11,7 +11,6 @@ pub struct Game{
     pub vfs: Arc<dyn CasinoFS>,
     pub state: StateManager,
     window: Window,
-    world: World,
     audio: JoinHandle<()>,
 } impl Game{ 
     /// Create the game instance
@@ -23,7 +22,6 @@ pub struct Game{
         let avfs = Arc::new(vfs);
 
         let mut window = Window::create(avfs.clone())?;
-        let world = World::create(&mut window)?;
 
         let audio = AudioManager::create(avfs.clone()).run();
 
@@ -33,7 +31,6 @@ pub struct Game{
             window,
             vfs: avfs,
             state,
-            world,
             audio
         })
     }
@@ -47,11 +44,11 @@ pub struct Game{
         while !self.window.should_close(){
             self.window.update();
 
-            self.state.tick(&self.window.renderer);
+            if self.state.tick(&mut self.window.renderer){
+                break;
+            }
 
-            self.world.update(&self.window.renderer.input_manager, self.window.renderer.gc.get_dim());
-
-            self.window.render(&mut self.world, &mut self.state);
+            self.window.render(&mut self.state);
 
             self.window.renderer.input_manager.should_reload_fb = false;
         }

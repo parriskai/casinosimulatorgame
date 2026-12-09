@@ -1,5 +1,6 @@
 use nalgebra::{Matrix4, Vector2, Vector3, Vector4};
 use crate::graphics::input_mgr::InputManager;
+use crate::graphics::renderer::Renderer;
 use crate::graphics::shop::ShopItem;
 use crate::graphics::{window::Window, RenderLayer};
 use crate::utils::{vec2_to_vec3, coordinate_transform};
@@ -90,8 +91,8 @@ pub struct World{
 
 
 impl World{
-    pub fn create(win: &mut Window) -> GResult<World>{
-        let grid = ChunkManager::create(win.renderer.gc.clone(), win.surface_format.clone(), &mut win.renderer.asset_manager)?;
+    pub fn create(ren: &mut Renderer) -> GResult<World>{
+        let grid = ChunkManager::create(ren.gc.clone(), ren.swapchain_texture.as_ref().unwrap().format(), &mut ren.asset_manager)?;
         let mut world = World{
                 npcs: Vec::new(),
                 max_npcs: 30,
@@ -104,7 +105,7 @@ impl World{
                 view: View { center: Vector2::new(CHUNK_SIZE as f32 / 2., CHUNK_SIZE as f32 / 2.)},
                 grid
             };
-        let camera = world.view.world_to_cvv(win.renderer.gc.get_dim());
+        let camera = world.view.world_to_cvv(ren.gc.get_dim());
         world.grid.set_transform(&camera);
         world.grid.create_chunk((0,0));
         for x in 0..=AISLE_END{

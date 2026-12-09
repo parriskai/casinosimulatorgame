@@ -1,5 +1,4 @@
 pub mod graphicscontrol;
-pub mod gamerenderer;
 pub mod linerenderer;
 pub mod buttonstack;
 pub mod atlasrender;

@@ -2,7 +2,7 @@ use nalgebra::Vector2;
 use super::{
     world::Money,
 };
-use crate::graphics::gamerenderer::SPRITE_SCALE;
+use crate::gamestate::ingame::SPRITE_SCALE;
 
 const CHEAT_BONUS: f64 = 0.15;
 

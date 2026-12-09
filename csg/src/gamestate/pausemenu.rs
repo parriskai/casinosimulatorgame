@@ -1,13 +1,23 @@
-use crate::{gamestate::{GameState, GameStateDelta}, graphics::{graphicscontrol::GraphicsControl, renderer::Renderer}};
+use crate::{aabb::AABB, alignment::Align, gamestate::{GameState, GameStateDelta}, graphics::{RenderLayer, button::Button, buttonstack::ButtonStack, graphicscontrol::GraphicsControl, renderer::Renderer}, prelude::*};
 use bytemuck::{Pod, Zeroable};
 use glfw::Key::{self, N};
+use nalgebra::Vector2;
 use wgpu::{CommandEncoder, PipelineLayout, RenderPass, RenderPipeline, RenderPipelineDescriptor, ShaderModule, TextureFormat, util::DeviceExt};
+
+#[derive(Debug, Clone, Copy)]
+enum ButtonID{
+    ResumeGame,
+    QuitToTitle,
+    Settings,
+    QuitGame
+}
 
 pub struct PauseMenuScreen{
     first_frame: bool,
-    pp: PostProcessing
+    pp: PostProcessing,
+    buttons: ButtonStack<ButtonID>
 } impl PauseMenuScreen{
-    pub fn create(ren: &mut Renderer) -> PauseMenuScreen{
+    pub fn create(ren: &mut Renderer) -> GResult<PauseMenuScreen>{
         let gc = &ren.gc;
         let dim = gc.get_dim();
 
@@ -20,18 +30,91 @@ pub struct PauseMenuScreen{
         
         let pp = PostProcessing::create(&ren.gc, format, dim.0, dim.1);
 
-        PauseMenuScreen {
-            first_frame: true,
-            pp
-        }
+        let dim = ren.gc.get_dim();
+        
+        let resume = Button::create(
+            ren, 
+            Vector2::zeros(), 
+            Vector2::zeros(), 
+            (1.0, 1.0),
+            (RenderLayer::Hud, RenderLayer::HudText), "Resume Game".into(), Align::Center)?;
+        
+        let quit_to_title = Button::create(
+            ren, 
+            Vector2::zeros(), 
+            Vector2::zeros(), 
+            (1.0, 1.0),
+            (RenderLayer::Hud, RenderLayer::HudText), "Quit to Title".into(), Align::Center)?;
+        
+        let settings = Button::create(
+            ren, 
+            Vector2::zeros(), 
+            Vector2::zeros(), 
+            (1.0, 1.0),
+            (RenderLayer::Hud, RenderLayer::HudText), "Settings".into(), Align::Center)?;
+        
+        let quit_game = Button::create(
+            ren, 
+            Vector2::zeros(), 
+            Vector2::zeros(), 
+            (1.0, 1.0),
+            (RenderLayer::Hud, RenderLayer::HudText), "Quit Game".into(), Align::Center)?;
+        
+        let dvec = Vector2::new(dim.0 as f32, dim.1 as f32);
+        let size = dvec.component_div(&Vector2::new(3.0, 2.0));
+        let aabb = AABB::min_size(Vector2::zeros(), size);
+        let screen_aabb=  AABB::min_size(Vector2::zeros(), dvec);
+
+        let buttons = ButtonStack::create(
+            vec![
+                (resume, ButtonID::ResumeGame), 
+                (quit_to_title, ButtonID::QuitToTitle), 
+                (settings, ButtonID::Settings), 
+                (quit_game, ButtonID::QuitGame)
+            ], 
+            Align::Center.get_offset(aabb, screen_aabb), 
+            size, 
+            dim.1 as f32 / 50., 
+            (1.5, 0.015)
+        );
+
+        Ok(
+            PauseMenuScreen {
+                first_frame: true,
+                pp,
+                buttons
+            }
+        )
     }
 
     pub fn tick(&mut self, ren: &Renderer) -> GameStateDelta{
-        if ren.input_manager.key_down(&Key::Escape){
+        if ren.input_manager.key_down(&Key::LeftControl){
             return GameStateDelta::Unpause;
-        } else {
-            return GameStateDelta::NoChange;
         }
+
+        if ren.input_manager.should_reload_fb{
+            let dim = ren.gc.get_dim();
+            let dvec = Vector2::new(dim.0 as f32, dim.1 as f32);
+
+            self.buttons.set_spacing(dim.1 as f32 / 50.);
+            let size = dvec.component_div(&Vector2::new(3.0, 2.0));
+            let aabb = AABB::min_size(Vector2::zeros(), size);
+            let screen_aabb=  AABB::min_size(Vector2::zeros(), dvec);
+
+            self.buttons.set_pos(Align::Center.get_offset(aabb, screen_aabb)); 
+            self.buttons.set_size(size);
+        }
+
+        if let Some(button) = self.buttons.tick(ren){
+            match button{
+                ButtonID::ResumeGame => return GameStateDelta::Unpause,
+                ButtonID::QuitToTitle => return GameStateDelta::QuitGame,
+                ButtonID::QuitGame => return GameStateDelta::Quit,
+                _ => {}
+            }
+        }
+
+        return GameStateDelta::NoChange;
     }
     pub fn late_frame(&mut self, ren: &mut Renderer, e: &mut CommandEncoder){
         if ren.input_manager.should_reload_fb || self.first_frame{
@@ -39,6 +122,7 @@ pub struct PauseMenuScreen{
             self.first_frame = false;
         }
         self.pp.render(&ren.gc.device, e, ren.swapchain_view.as_ref().unwrap());
+        self.buttons.render(ren);
     }
 }
 

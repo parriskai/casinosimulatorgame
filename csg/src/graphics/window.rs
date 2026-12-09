@@ -60,16 +60,34 @@ pub struct Window{
     }
 
     fn create_glfw_window(glfw: &mut glfw::Glfw) -> GResult<(PWindow, glfw::GlfwReceiver<(f64, WindowEvent)>)>{
-        let (mut window, events) = glfw.create_window(
-            512,
-            512,
-            "Casino Simulator Game",
-            glfw::WindowMode::Windowed).ok_or(
-                GError::GLFWError(
-                    GLFWError::WindowError("Failed to create window!".into())
+        let (mut window, events) = glfw.with_primary_monitor(|glfw, monitor|{
+            if let Some(monitor) = monitor{
+                let (width, height) = if let Some(vm) = monitor.get_video_mode(){(vm.width, vm.height)} else {(512, 512)};
+
+                glfw.create_window(
+                    width,
+                    height,
+                    "Casino Simulator Game",
+                    glfw::WindowMode::FullScreen(monitor)).ok_or(
+                        GError::GLFWError(
+                            GLFWError::WindowError("Failed to create window!".into())
+                        )
                 )
-            )?;
-        window.maximize();
+            } else{
+                let (mut window, events) = glfw.create_window(
+                    512,
+                    512,
+                    "Casino Simulator Game",
+                    glfw::WindowMode::Windowed).ok_or(
+                        GError::GLFWError(
+                            GLFWError::WindowError("Failed to create window!".into())
+                        )
+                )?;
+                window.maximize();
+                Ok((window, events))
+            }
+        })?;
+        
         window.set_all_polling(true);
         window.make_current();
         Ok((window, events))
@@ -177,7 +195,7 @@ pub struct Window{
         }
     }
     
-    pub fn render(&mut self, world: &mut World, sm: &mut StateManager){
+    pub fn render(&mut self, sm: &mut StateManager){
         // GET Render Target
         let mut reconfigure = false;
         let output = match self.surface.get_current_texture(){

@@ -16,6 +16,7 @@ pub struct Button{
     text_scale: f32,
 
     box_bg: BoxBg,
+    box_bg_highlighted: BoxBg,
     pos: Vector2<f32>,
     size: (u32, u32),
     esize: Vector2<f32>,
@@ -33,10 +34,17 @@ pub struct Button{
         let bb_atlas = ren.asset_manager.create_asset(
             "assets/box_bg_green.png", 
             load_texture(ren.gc.clone(), "box_bg_green".into()))?;
+
+        
+        let bb_atlas_highlighted = ren.asset_manager.create_asset(
+            "assets/box_bg_green_highlighted.png", 
+            load_texture(ren.gc.clone(), "box_bg_green_highlighted".into()))?;
         
         let bb_json = ren.asset_manager.create_json_asset("assets/3x3_box_bg.json")?;
 
         let box_bg = BoxBg::create(bb_atlas, bb_json);
+
+        let box_bg_highlighted = BoxBg::create(bb_atlas_highlighted, bb_json);
 
         let f_atlas = ren.asset_manager.create_asset(
             "assets/pixelta.png", 
@@ -52,6 +60,7 @@ pub struct Button{
         Ok(
             Button{
                 box_bg,
+                box_bg_highlighted,
                 pos,
                 size,
                 esize,
@@ -69,9 +78,10 @@ pub struct Button{
     }
 
     pub fn get_esize(&self) -> Vector2<f32>{self.esize}
-    
+
     pub fn set_pos(&mut self, pos: Vector2<f32>){
         self.pos = pos;
+        println!("{pos:?}");
         self.text_pos = self.alignment.get_offset(self.text_aabb, AABB::min_size(self.pos, self.esize));
     }
 
@@ -110,7 +120,7 @@ pub struct Button{
         if cur.x >= self.pos.x && cur.x < self.pos.x + self.esize.x && cur.y >= self.pos.y && cur.y < self.pos.y + self.esize.y{
             self.state = ButtonState::Hover;
 
-            ren.input_manager.mouse_down(glfw::MouseButton::Button1)
+            ren.input_manager.mouse_down(&glfw::MouseButton::Button1)
         } else {
             self.state = ButtonState::Normal;
             false
@@ -118,7 +128,11 @@ pub struct Button{
     }
 
     pub fn frame(&self, ren: &mut Renderer){
-        self.box_bg.draw((self.pos, self.layer.0), self.size, self.scale, ren);
+        let _ = match self.state{
+            ButtonState::Normal => self.box_bg.draw((self.pos, self.layer.0), self.size, self.scale, ren),
+            ButtonState::Hover => self.box_bg_highlighted.draw((self.pos, self.layer.0), self.size, self.scale, ren)
+        };
+
         self.font.write_text(&self.text, self.text_pos - self.text_aabb.min, self.text_scale, self.layer.1, &mut ren.atlas_renderer);
     }
 }

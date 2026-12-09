@@ -3,8 +3,16 @@ use rand::{RngExt, rngs::ThreadRng};
 use wgpu::{RenderPass, naga::AtomicFunction::Min};
 
 use crate::{
-    alignment::Align, audio::{AudioTrack, PlayingTrack, SoundArray}, gamestate::GameStateDelta, graphics::{RenderLayer, UvBox, assets::{gputexture::{GpuTexture, load_texture}, manager::AssetKey}, button::Button, renderer::Renderer}, prelude::*, utils::UnorderedVec
+    aabb::AABB, alignment::Align, audio::{AudioTrack, PlayingTrack, SoundArray}, gamestate::GameStateDelta, graphics::{RenderLayer, UvBox, assets::{gputexture::{GpuTexture, load_texture}, manager::AssetKey}, button::Button, buttonstack::ButtonStack, renderer::Renderer}, prelude::*, utils::UnorderedVec
 };
+
+#[derive(Debug, Clone, Copy)]
+enum ButtonID{
+    NewGame,
+    LoadGame,
+    Settings,
+    Quit
+}
 
 pub const MAX_COINS: usize = 300;
 pub struct MainMenuScreen{
@@ -13,7 +21,7 @@ pub struct MainMenuScreen{
     falling_coins: UnorderedVec<MAX_COINS, FallingCoin>,
 
     main_theme: PlayingTrack,
-    new_game: Button,
+    buttons: ButtonStack<ButtonID>,
 } impl MainMenuScreen{
     pub fn create(ren: &mut Renderer) -> GResult<MainMenuScreen>{
         let rng = rand::rng();
@@ -21,23 +29,59 @@ pub struct MainMenuScreen{
         let main_theme = AudioTrack::create("assets/MainTheme.ogg").unwrap().play(true, 1.0);
 
         let dim = ren.gc.get_dim();
-        let c2c= ((dim.0 * dim.0 + dim.1 * dim.1) as f32).sqrt();
-        println!("{c2c:?}");
         
         let new_game = Button::create(
             ren, 
-            Vector2::new(500., 500.), 
-            Vector2::new(350., 100.) / 2691.572 * c2c, 
-            (1.5, 1.5 / 2691.572 * c2c),
+            Vector2::zeros(), 
+            Vector2::zeros(), 
+            (1.0, 1.0),
             (RenderLayer::Hud, RenderLayer::HudText), "New Game".into(), Align::Center)?;
+        
+        let load_game = Button::create(
+            ren, 
+            Vector2::zeros(), 
+            Vector2::zeros(), 
+            (1.0, 1.0),
+            (RenderLayer::Hud, RenderLayer::HudText), "Load Game".into(), Align::Center)?;
+        
+        let settings = Button::create(
+            ren, 
+            Vector2::zeros(), 
+            Vector2::zeros(), 
+            (1.0, 1.0),
+            (RenderLayer::Hud, RenderLayer::HudText), "Settings".into(), Align::Center)?;
+        
+        let quit = Button::create(
+            ren, 
+            Vector2::zeros(), 
+            Vector2::zeros(), 
+            (1.0, 1.0),
+            (RenderLayer::Hud, RenderLayer::HudText), "Quit".into(), Align::Center)?;
+        
+        let dvec = Vector2::new(dim.0 as f32, dim.1 as f32);
+        let size = dvec.component_div(&Vector2::new(3.0, 2.0));
+        let aabb = AABB::min_size(Vector2::zeros(), size);
+        let screen_aabb=  AABB::min_size(Vector2::zeros(), dvec);
 
+        let buttons = ButtonStack::create(
+            vec![
+                (new_game, ButtonID::NewGame), 
+                (load_game, ButtonID::LoadGame), 
+                (settings, ButtonID::Settings), 
+                (quit, ButtonID::Quit)
+            ], 
+            Align::Center.get_offset(aabb, screen_aabb), 
+            size, 
+            dim.1 as f32 / 50., 
+            (1.5, 0.015)
+        );
         Ok(
             MainMenuScreen {
                 rng,
                 coin_sprite,
                 falling_coins: UnorderedVec::new(),
                 main_theme,
-                new_game,
+                buttons,
             }
         )
     }
@@ -102,28 +146,30 @@ pub struct MainMenuScreen{
 
         if ren.input_manager.should_reload_fb{
             let dim = ren.gc.get_dim();
-            let c2c= ((dim.0 * dim.0 + dim.1 * dim.1) as f32).sqrt();
+            let dvec = Vector2::new(dim.0 as f32, dim.1 as f32);
 
-            self.new_game.set_size(Vector2::new(350., 100.) / 2691.572 * c2c); 
-            self.new_game.set_scale((1.5, 1.5 / 2691.572 * c2c));
-            self.new_game.set_pos(Vector2);
+            self.buttons.set_spacing(dim.1 as f32 / 50.);
+            let size = dvec.component_div(&Vector2::new(3.0, 2.0));
+            let aabb = AABB::min_size(Vector2::zeros(), size);
+            let screen_aabb=  AABB::min_size(Vector2::zeros(), dvec);
+
+            self.buttons.set_pos(Align::Center.get_offset(aabb, screen_aabb)); 
+            self.buttons.set_size(size);
         }
         
-        if self.new_game.tick(ren){
-            return GameStateDelta::Pause
+        if let Some(button) = self.buttons.tick(ren){
+            match button{
+                ButtonID::LoadGame | ButtonID::NewGame => return GameStateDelta::StartGame,
+                ButtonID::Quit => return GameStateDelta::Quit,
+                _ => {}
+            }
         }
-
-        if ren.input_manager.key_down(&glfw::Key::Enter){
-            self.main_theme.pause();
-            GameStateDelta::Pause
-        } else {
-            GameStateDelta::NoChange
-        }
+        GameStateDelta::NoChange
     }
 
     pub fn frame(&mut self, ren: &mut Renderer, rp: &mut RenderPass){
         self.render_coins(ren);
-        self.new_game.frame(ren);
+        self.buttons.render(ren);
     }
 }
 
