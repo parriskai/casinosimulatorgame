@@ -1,12 +1,14 @@
-struct Instance {
-    transform: mat4x4<f32>,
-    uv_min: vec2<f32>,
-    uv_max: vec2<f32>,
-};
-
 struct VSOutput {
     @builtin(position) position: vec4<f32>,
-    @location(0) uv: vec2<f32>,
+
+    @location(0) @interpolate(flat)
+    uv_min: vec2<f32>,
+
+    @location(1) @interpolate(flat)
+    uv_max: vec2<f32>,
+
+    @location(2)
+    coord_uv: vec2<f32>,
 };
 
 @group(0) @binding(0)
@@ -26,6 +28,7 @@ fn vs_main(
 
     @location(5) uv_min: vec2<f32>,
     @location(6) uv_max: vec2<f32>,
+    @location(7) repeat: vec2<f32>,
 ) -> VSOutput {
     var out: VSOutput;
 
@@ -37,15 +40,13 @@ fn vs_main(
     );
 
     // Convert [-1.0, 1.0] -> [0, 1].
-    let base_uv = position / 2. + vec2(0.5);
+    let base_uv = position / 2.0 + vec2(0.5);
 
-    out.position = transform * vec4(position, 0., 1.0);
+    out.position = transform * vec4(position, 0.0, 1.0);
 
-    out.uv = mix(
-        uv_min,
-        uv_max,
-        base_uv,
-    );
+    out.uv_min = uv_min;
+    out.uv_max = uv_max;
+    out.coord_uv = base_uv * repeat;
 
     return out;
 }
@@ -54,5 +55,11 @@ fn vs_main(
 fn fs_main(
     in: VSOutput,
 ) -> @location(0) vec4<f32> {
-    return textureSample(atlas_texture, atlas_sampler, in.uv);
+    let uv = mix(
+        in.uv_min,
+        in.uv_max,
+        fract(in.coord_uv),
+    );
+
+    return textureSample(atlas_texture, atlas_sampler, uv);
 }

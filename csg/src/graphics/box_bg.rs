@@ -65,59 +65,119 @@ pub struct BoxBg{
         }
     }
 
-    pub fn draw(&self, pos: (Vector2<f32>, Vector2<f32>, RenderLayer), scale: f32, ren: &mut Renderer) -> GResult<()>{
-        let json = ren.asset_manager.get_asset_or_default(self.json).ok_or(GError::GenericErrror)?;
-
-        let tiles = (pos.1 - pos.0) / scale;
-
-        let mut scale = Vector2::new(scale, scale);
-
-        let itiles = tiles.map(|v| v.round().max(2.) as usize);
-        if itiles.map(|v| v as f32) != tiles{
-            scale = (pos.1 - pos.0).component_div(&tiles);
+    pub fn draw(&self, pos: (Vector2<f32>, RenderLayer), size: (u32, u32), pixel_scale: f32, ren: &mut Renderer) -> GResult<()> {
+        if size.0 < 2 || size.1 < 2 {
+            return Err(GError::GenericErrror);
         }
 
-        let gsize = Vector2::from(json.size).component_mul(&scale);
+        let json = ren.asset_manager
+            .get_asset_or_default(self.json)
+            .ok_or(GError::GenericErrror)?;
 
-        let mut current = pos.0;
+        let piece_size = Vector2::from(json.size)
+            .component_mul(&Vector2::new(pixel_scale, pixel_scale));
 
-        // TOP ROW
-        ren.atlas_renderer.draw_atlas(self.atlas, json.nw, (current, current + gsize, pos.2));
+        let (pos, layer) = pos;
+        let (width, height) = size;
 
-        current.x += gsize.x;
-        for _ in 0..(itiles.x - 2){
-            ren.atlas_renderer.draw_atlas(self.atlas, json.n, (current, current + gsize, pos.2));
-            current.x += gsize.x;
+        let ar = &mut ren.atlas_renderer;
+
+        // Corners
+        ar.draw_atlas(self.atlas, json.nw, (pos, pos + piece_size, layer));
+
+        ar.draw_atlas(
+            self.atlas,
+            json.ne,
+            (
+                pos + piece_size.component_mul(&Vector2::new(width as f32 - 1.0, 0.0)),
+                pos + piece_size.component_mul(&Vector2::new(width as f32, 1.0)),
+                layer,
+            ),
+        );
+
+        ar.draw_atlas(
+            self.atlas,
+            json.sw,
+            (
+                pos + piece_size.component_mul(&Vector2::new(0.0, height as f32 - 1.0)),
+                pos + piece_size.component_mul(&Vector2::new(1.0, height as f32)),
+                layer,
+            ),
+        );
+
+        ar.draw_atlas(
+            self.atlas,
+            json.se,
+            (
+                pos + piece_size.component_mul(&Vector2::new(width as f32 - 1.0, height as f32 - 1.0)),
+                pos + piece_size.component_mul(&Vector2::new(width as f32, height as f32)),
+                layer,
+            ),
+        );
+
+        // Horizontal edges
+        if width > 2 {
+            ar.draw_repeated_atlas(
+                self.atlas,
+                json.n,
+                (
+                    pos + piece_size.component_mul(&Vector2::new(1.0, 0.0)),
+                    pos + piece_size.component_mul(&Vector2::new(width as f32 - 1.0, 1.0)),
+                    layer,
+                ),
+                (width as f32 - 2.0, 1.0),
+            );
+
+            ar.draw_repeated_atlas(
+                self.atlas,
+                json.s,
+                (
+                    pos + piece_size.component_mul(&Vector2::new(1.0, height as f32 - 1.0)),
+                    pos + piece_size.component_mul(&Vector2::new(width as f32 - 1.0, height as f32)),
+                    layer,
+                ),
+                (width as f32 - 2.0, 1.0),
+            );
         }
-        ren.atlas_renderer.draw_atlas(self.atlas, json.ne, (current, current + gsize, pos.2));
 
-        current = Vector2::new(pos.0.x, current.y + gsize.y);
+        // Vertical edges
+        if height > 2 {
+            ar.draw_repeated_atlas(
+                self.atlas,
+                json.w,
+                (
+                    pos + piece_size.component_mul(&Vector2::new(0.0, 1.0)),
+                    pos + piece_size.component_mul(&Vector2::new(1.0, height as f32 - 1.0)),
+                    layer,
+                ),
+                (1.0, height as f32 - 2.0),
+            );
 
-        // MIDDLE ROWS
-
-        for _ in 0..(itiles.y - 2){
-            ren.atlas_renderer.draw_atlas(self.atlas, json.w, (current, current + gsize, pos.2));
-
-            current.x += gsize.x;
-            for _ in 0..(itiles.x - 2){
-                ren.atlas_renderer.draw_atlas(self.atlas, json.c, (current, current + gsize, pos.2));
-                current.x += gsize.x;
-            }
-            ren.atlas_renderer.draw_atlas(self.atlas, json.e, (current, current + gsize, pos.2));
-
-            current = Vector2::new(pos.0.x, current.y + gsize.y);
+            ar.draw_repeated_atlas(
+                self.atlas,
+                json.e,
+                (
+                    pos + piece_size.component_mul(&Vector2::new(width as f32 - 1.0, 1.0)),
+                    pos + piece_size.component_mul(&Vector2::new(width as f32, height as f32 - 1.0)),
+                    layer,
+                ),
+                (1.0, height as f32 - 2.0),
+            );
         }
 
-        // Bottom row
-
-        ren.atlas_renderer.draw_atlas(self.atlas, json.sw, (current, current + gsize, pos.2));
-
-        current.x += gsize.x;
-        for _ in 0..(itiles.x - 2){
-            ren.atlas_renderer.draw_atlas(self.atlas, json.s, (current, current + gsize, pos.2));
-            current.x += gsize.x;
+        // Center
+        if width > 2 && height > 2 {
+            ar.draw_repeated_atlas(
+                self.atlas,
+                json.c,
+                (
+                    pos + piece_size,
+                    pos + piece_size.component_mul(&Vector2::new(width as f32 - 1.0, height as f32 - 1.0)),
+                    layer,
+                ),
+                (width as f32 - 2.0, height as f32 - 2.0),
+            );
         }
-        ren.atlas_renderer.draw_atlas(self.atlas, json.se, (current, current + gsize, pos.2));
 
         Ok(())
     }

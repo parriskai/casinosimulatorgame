@@ -9,5 +9,9 @@
     "../temp-assets": {
         "loc": "/",
         "final": true
+    },
+    "../temp-audio": {
+        "loc": "/",
+        "final": true
     }
 }

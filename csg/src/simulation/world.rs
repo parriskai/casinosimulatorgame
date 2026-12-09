@@ -1,91 +1,211 @@
-use nalgebra::Vector2;
-use wgpu::TextureFormat;
+use nalgebra::{Matrix4, Vector2, Vector3, Vector4};
 use crate::graphics::input_mgr::InputManager;
-use crate::graphics::{assets::manager::AssetManager, window::Window};
-use crate::graphics::graphicscontrol::GraphicsControl;
-use crate::simulation::chunkmanager::ChunkManager;
+use crate::graphics::renderer::Renderer;
+use crate::graphics::shop::ShopItem;
+use crate::graphics::{window::Window, RenderLayer};
+use crate::utils::{vec2_to_vec3, coordinate_transform};
+use crate::simulation::chunkmanager::{ChunkManager, CHUNK_SIZE, Tile};
 use crate::prelude::*;
-use super::npc::{Npc, NpcState};
+use super::npc::{Npc, NpcState, DirectionFacing};
+use super::casino_games::{CasinoGame, GameType, SlotMachine, RouletteTable,  Outcome, overlaps};
+use strum::EnumCount;
 
-pub struct SlotMachines{
-    pub pos: Vector2<f32>
+
+const HOUSE_START_MONEY: Money = 3000;
+const NPC_SPAWN_INTERVAL: f32 = 3.0;
+const WALLET_MIN: Money = 500; 
+const WALLET_MAX: Money = 5_000;
+const WALK_SPEED: f32 = 1.0; 
+const MIN_BET: i64 = 5;
+const CHEATER_RATE: f64 = 0.10;
+const SUSPICION_PER_PLAY: f64 = 0.01;
+const AISLE_END: i32 = 6;
+ 
+pub const TILE_SIZE: f32 = 64.;
+pub type Money = i64;
+
+pub struct View{
+    pub center: Vector2<f32>
+}impl View{
+    pub fn world_to_cvv(&self, screen: (u32, u32)) -> Matrix4<f32>{
+        let screen = Vector2::new(screen.0 as f32, screen.1 as f32);
+
+        let world_px = CHUNK_SIZE as f32 * TILE_SIZE; 
+        let sx = screen.x / world_px;
+        let sy = screen.y / world_px;
+
+        let contain = sx.min(sy);
+        let scale = contain;
+
+        // Number of tile pixels visible in each direction.
+        let visible_pixels = screen / scale;
+
+        // Convert screen pixels to tile/world units.
+        let visible_world = visible_pixels / TILE_SIZE;
+
+        let half_world = visible_world / 2.0;
+
+        let min = self.center - half_world;
+        let max = self.center + half_world;
+
+        coordinate_transform(
+            vec2_to_vec3(min, 0.0),
+            vec2_to_vec3(max, RenderLayer::COUNT as f32),
+            Vector3::new(-1., 1., 1.),
+            Vector3::new(1., -1., 0.)
+        )
+    }
+    pub fn screen_to_world(&self, screen: (u32, u32), cursor: Vector2<f32>) -> Option<Vector2<f32>>{
+        let fx = cursor.x / screen.0 as f32;
+        let fy = cursor.y / screen.1 as f32;
+        let cx = (fx * 2.) - 1.;
+        let cy = 1. - fy * 2.;
+    
+        let inv = self.world_to_cvv(screen).try_inverse()?;
+        let world = inv * Vector4::new(cx, cy, 0.0, 1.0);
+
+         
+        Some(Vector2::new(world.x, world.y))
+    }
+    pub fn screen_to_tile(&self, screen: (u32, u32), cursor: Vector2<f32>)->Option<Vector2<f32>>{
+        let world = self.screen_to_world(screen, cursor)?;
+        let tile = world.map(|c| c.floor());
+        if tile.x < 0. || tile.x >= CHUNK_SIZE as f32 || tile.y < 0. || tile.y >= CHUNK_SIZE as f32{
+            return None;
+        }
+        Some(tile)
+    }
 }
 
 pub struct World{
     pub npcs: Vec<Npc>,
-    pub machines: Vec<SlotMachines>,
-    pub house_money: i64,
+    pub max_npcs: usize,
+    pub spawn_timer: f32,
+    pub games: Vec<CasinoGame>,
+    pub house_money: Money,
+    pub reputation: f32,
     pub entrance: Vector2<f32>,
     pub grid: ChunkManager,
+    pub view: View,
 }
 
-const HOUSE_START_MONEY: i64 = 3000;
-const WALLET_MIN: i64 = 500; 
-const WALLET_MAX: i64 = 500_000;
-const SPIN_TIME: f32 = 10.0; //time it takes to play slots
-const WALK_SPEED: f32 = 10.0; 
-const WIN_CHANCE: f32 = 5.0;
-const BET: i64 = 500;
 
 impl World{
-    pub fn create(win: &mut Window) -> GResult<World>{
-        let grid = ChunkManager::create(win.renderer.gc.clone(), win.surface_format.clone(), &mut win.renderer.asset_manager)?;
-        Ok(
-            World{
+    pub fn create(ren: &mut Renderer) -> GResult<World>{
+        let grid = ChunkManager::create(ren.gc.clone(), ren.swapchain_texture.as_ref().unwrap().format(), &mut ren.asset_manager)?;
+        let mut world = World{
                 npcs: Vec::new(),
-                machines: vec![SlotMachines {pos: Vector2::new(300.0, 200.0)}],
+                max_npcs: 30,
+                spawn_timer: 0.0,
+                games: vec![
+                ],
                 house_money: HOUSE_START_MONEY,
+                reputation: 0.0,
                 entrance: Vector2::new(0.0, 0.0),
+                view: View { center: Vector2::new(CHUNK_SIZE as f32 / 2., CHUNK_SIZE as f32 / 2.)},
                 grid
-            }
-        )
+            };
+        let camera = world.view.world_to_cvv(ren.gc.get_dim());
+        world.grid.set_transform(&camera);
+        world.grid.create_chunk((0,0));
+        for x in 0..=AISLE_END{
+            world.grid.set_tile(x, world.entrance.y as i32, Tile::Carpet(0));
+        }
+        Ok(world)
     } 
 
     pub fn spawn_npc(&mut self){
+        println!("Trying to spawn npc");
 
+        let mut unoccupied_games = Vec::new();
+        for (idx, game) in self.games.iter().enumerate(){
+            if !game.occupied{
+                unoccupied_games.push(idx) 
+            }
+        }
+        
+        if unoccupied_games.len() <= 0{
+            return;
+        }
+
+        let mut game_idx = None;
+        if !unoccupied_games.is_empty(){
+            let pick= rand::random_range(0..unoccupied_games.len());
+            game_idx = Some(unoccupied_games[pick]);
+        }
+
+        self.games[game_idx.unwrap()].occupied = true;
         let new_npc = Npc{
             pos: self.entrance,
+            facing: DirectionFacing::East, 
             wallet: rand::random_range(WALLET_MIN..WALLET_MAX),
-            state: NpcState::WalkingTo{machine: 0},
+            state: NpcState::WalkingTo{machine: game_idx.unwrap()},
+            game_prefs: vec![1; self.games.len()],
+            cheater: rand::random_bool(CHEATER_RATE),
+            suspicion: 0.,
+            win_streak: 0, 
+            winnings: 0,
         };
-
         self.npcs.push(new_npc);
     }
 
-    pub fn update(&mut self, im: &InputManager){
+    pub fn update(&mut self, im: &InputManager, screen: (u32, u32)){
         if im.should_reload_fb{
-            self.grid.reload_transform();
+            self.grid.set_transform(&self.view.world_to_cvv(screen));
         }
         let dt = im.get_delta_time() as f32;
+        self.spawn_timer += dt;
+        if (self.spawn_timer > NPC_SPAWN_INTERVAL) && self.npcs.len() < self.max_npcs{ 
+            self.spawn_timer = 0.0;
+            self.spawn_npc();
+        }
 
         for npc in &mut self.npcs{
             match npc.state{
                 NpcState::WalkingTo{machine} => {
-                    let target = self.machines[machine].pos;
+                    let target = self.games[machine].pos;
+                    let diff = target - npc.pos;
+                    npc.facing = DirectionFacing::from_diff(diff);
 
                     if move_toward(&mut npc.pos, target, dt * WALK_SPEED){
                         npc.state = NpcState::Playing{machine, timer: 0.0};
                     }
                 }
                 NpcState::Playing{machine, timer} => {
+                    npc.facing = DirectionFacing::North;
+
                     let timer = timer + dt;
-                    if timer < SPIN_TIME {
+                    if timer < self.games[machine].time_to_play{
                         npc.state = NpcState::Playing{machine, timer};
                         continue;
                     }
-                    if npc.wallet < BET{
+                    if npc.wallet < MIN_BET{
+                        self.games[machine].occupied = false;
                         npc.state = NpcState::Leaving;
                         continue;
                     }
-                    npc.wallet -= BET;
-                    self.house_money += BET as i64;
-                    if (rand::random_range(0..100) as f32) < WIN_CHANCE{
-                        npc.wallet += BET * 2;
-                        self.house_money -= (BET * 2) as i64;
-                   }
+                    let bet = rand::random_range(MIN_BET..=npc.wallet);
+
+                    npc.wallet -= bet;
+                    self.house_money += bet as i64;
+
+                    match self.games[machine].play(bet, npc.cheater){
+                        Outcome::Win(amount) => {
+                            npc.wallet += amount;
+                            npc.winnings += amount;
+                            self.house_money -= amount;
+                            npc.win_streak += 1;
+                            
+                        }
+                        Outcome::Lose => {
+                            npc.win_streak = 0;
+                        }
+                    }
+                    if npc.cheater{npc.suspicion += SUSPICION_PER_PLAY * npc.win_streak as f64;}
+                    
                     npc.state = NpcState::Playing{machine, timer: 0.0}
                 }
-                NpcState::Leaving => {
+                NpcState::Leaving=> {
                     let target = self.entrance;
                     if move_toward(&mut npc.pos, target, dt * WALK_SPEED){
                         npc.state = NpcState::Gone;
@@ -94,8 +214,58 @@ impl World{
                 NpcState::Gone => {}
             }
         }
+        // get rid of the npcs that left the casino. 
+        self.npcs.retain(|npc| {
+            match npc.state{
+                NpcState::Gone => false,
+                _ => true,
+            }
+        });
+    }
+    pub fn can_place_carpet(&self, tile: Vector2<f32>)->bool{
+        let x = tile.x as i32;
+        let y = tile.y as i32;
+
+        if !matches!(self.grid.get_tile(x,y), Some(Tile::Floor)){
+            return false;
+        }
+
+        for game in &self.games{
+            if overlaps(game.pos, game.kind.size(), tile, Vector2::new(1., 1.)){
+                return false;
+            }
+        }
+
+        let neighbors = [(1, 0), (-1, 0), (0, 1), (0, -1)];
+        for (dx, dy) in neighbors {
+            if matches!(self.grid.get_tile(x + dx, y + dy), Some(Tile::Carpet(_))){
+                return true;
+            }
+        }
+        false
+    }
+    pub fn can_place_machine(&self, pos: Vector2<f32>, size: Vector2<f32>) -> Option<(i32, i32)>{
+        for(x, y) in get_footprint(pos, size){
+            if !matches!(self.grid.get_tile(x,y), Some(Tile::Floor)){
+                return None;
+            }
+        }
+        for casino_game in &self.games{
+            if overlaps(casino_game.pos, casino_game.kind.size(),pos, size){
+                return None;
+            }
+        }
+        for (x, y) in get_footprint(pos, size){
+            for(dx, dy) in [(1, 0), (-1, 0), (0, 1), (0, -1)]{
+                if matches!(self.grid.get_tile(x + dx, y + dy), Some(Tile::Carpet(_))){
+                    return Some((x + dx, y + dy));
+                }
+            }
+        }
+        None
     }
 }
+
 
 fn move_toward(npc_pos: &mut Vector2<f32>, target: Vector2<f32>, step: f32) -> bool{
     let diff = target - *npc_pos;
@@ -108,3 +278,14 @@ fn move_toward(npc_pos: &mut Vector2<f32>, target: Vector2<f32>, step: f32) -> b
         false
     }
 }
+
+fn get_footprint(pos: Vector2<f32>, size: Vector2<f32>) -> Vec<(i32, i32)>{
+    let mut tiles = Vec::new();
+    for tile_y in (pos.y as i32)..((pos.y + size.y).ceil() as i32){
+        for tile_x in (pos.x as i32)..((pos.x + size.x).ceil() as i32){
+            tiles.push((tile_x, tile_y))
+        }
+    }
+    tiles
+}
+

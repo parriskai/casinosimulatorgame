@@ -1,22 +1,17 @@
 //! `csg::game`
 //! Core game class
 use crate::{
-    graphics::window::Window,
-    vfs::packed::create_packed_vfs,
-    prelude::*,
-    vfs::modularfs::ModuleFS,
-    simulation::{
-        world::World
-    }
+    audio::{AudioManager, shutdown_audio}, gamestate::{GameState, StateManager}, graphics::window::Window, prelude::*, simulation::world::World, vfs::{modularfs::ModuleFS, packed::create_packed_vfs}
 };
 
-use std::sync::Arc;
+use std::{sync::Arc, thread::JoinHandle};
 
 /// Core game class, holds all the good stuff
 pub struct Game{
     pub vfs: Arc<dyn CasinoFS>,
+    pub state: StateManager,
     window: Window,
-    world: World,
+    audio: JoinHandle<()>,
 } impl Game{ 
     /// Create the game instance
     pub fn create() -> GResult<Game>{
@@ -25,14 +20,18 @@ pub struct Game{
         vfs.mount("assets".into(), Box::new(create_packed_vfs())).unwrap();
 
         let avfs = Arc::new(vfs);
+
         let mut window = Window::create(avfs.clone())?;
-        let mut world = World::create(&mut window)?;
-        world.grid.create_chunk((0,0));
+
+        let audio = AudioManager::create(avfs.clone()).run();
+
+        let state = StateManager::create(&mut window.renderer)?;
 
         Ok(Game {
-            window: window,
+            window,
             vfs: avfs,
-            world,
+            state,
+            audio
         })
     }
 
@@ -41,16 +40,21 @@ pub struct Game{
     }
 
     /// Lets do this thing
-    pub fn run(&mut self) -> GResult<()>{
+    pub fn run(mut self) -> GResult<()>{
         while !self.window.should_close(){
             self.window.update();
 
-            self.world.update(&self.window.renderer.input_manager);
+            if self.state.tick(&mut self.window.renderer){
+                break;
+            }
 
-            self.window.render(&mut self.world);
+            self.window.render(&mut self.state);
 
-            self.window.renderer.input_manager.should_reload_fb = false;            
+            self.window.renderer.input_manager.should_reload_fb = false;
         }
+
+        unsafe {shutdown_audio(self.audio);}
+
         Ok(())
     }
 }

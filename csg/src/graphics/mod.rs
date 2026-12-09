@@ -1,15 +1,19 @@
 pub mod graphicscontrol;
-pub mod gamerenderer;
 pub mod linerenderer;
+pub mod buttonstack;
 pub mod atlasrender;
 pub mod input_mgr;
 pub mod renderer;
 pub mod flipbook;
 pub mod textren;
+pub mod banner;
 pub mod window;
 pub mod sprite;
+pub mod button;
 pub mod box_bg;
 pub mod assets;
+pub mod hud;
+pub mod shop;
 
 use bytemuck::{
     Pod,
@@ -43,7 +47,17 @@ pub struct UvBox{
 pub enum RenderLayer{
     /// Bottom most layer, used to draw the missing texture behind everything else
     Clear,
+
     Tile,
+    
+    CoinsFalling,
+    
+    Hud,
+    
+    HudText,
+    
+    Sprites,
+    
     /// Debug layer, rendered above everything else
     Debug,
 }

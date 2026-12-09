@@ -1,0 +1,15 @@
+[
+    {
+        "in": "temp-assets/poker_table.png",
+        "out": "generated-assets/poker_table_highlighted.png"
+    },
+    {
+        "in": "temp-assets/roulette_table.png",
+        "out": "generated-assets/roulette_highlighted.png"
+    },
+    {
+        "in": "temp-assets/box_bg_green.png",
+        "out": "generated-assets/box_bg_green_highlighted.png",
+        "thickness": 3
+    }
+]
