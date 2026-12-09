@@ -12,13 +12,13 @@ use strum::EnumCount;
 use std::collections::{HashMap, VecDeque};
 
 
-const HOUSE_START_MONEY: Money = 3000;
-const NPC_SPAWN_INTERVAL: f32 = 3.0;
+const HOUSE_START_MONEY: Money = 600;
+const NPC_SPAWN_INTERVAL: f32 = 4.0;
 const WALLET_MIN: Money = 500; 
-const WALLET_MAX: Money = 5_000;
+const WALLET_MAX: Money = 1_000;
 const WALK_SPEED: f32 = 1.0; 
 const MIN_BET: i64 = 5;
-const CHEATER_RATE: f64 = 0.10;
+const CHEATER_RATE: f64 = 0.30;
 const SUSPICION_PER_PLAY: f64 = 0.01;
 const AISLE_END: i32 = 6;
 const KICK_RANGE: f32 = 1.5;
@@ -111,7 +111,7 @@ impl World{
                 ],
                 house_money: HOUSE_START_MONEY,
                 reputation: 0.0,
-                entrance: Vector2::new(0.0, 0.0),
+                entrance: Vector2::new(0.0, (CHUNK_SIZE / 2) as f32),
                 view: View { center: Vector2::new(CHUNK_SIZE as f32 / 2., CHUNK_SIZE as f32 / 2.)},
                 grid
             };
@@ -238,14 +238,18 @@ impl World{
                         npc.state = NpcState::Playing{machine, timer};
                         continue;
                     }
-                    if npc.wallet < MIN_BET{
+                    if npc.wallet < MIN_BET || npc.wallet >= npc.start_wallet * 3 / 2{
                         self.games[machine].occupied = false;
                         let exit = (self.entrance.x as i32, self.entrance.y as i32);
                         npc.path = find_path(&self.grid, self.games[machine].access, exit).unwrap_or_default();
                         npc.state = NpcState::Leaving;
                         continue;
                     }
-                    let bet = rand::random_range(MIN_BET..=npc.wallet);
+                    let mut max_bet = npc.wallet / 10;
+                    if max_bet < MIN_BET{
+                        max_bet = MIN_BET;
+                    }
+                    let bet = rand::random_range(MIN_BET..=max_bet);
 
                     npc.wallet -= bet;
                     self.house_money += bet as i64;

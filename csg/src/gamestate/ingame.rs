@@ -67,8 +67,8 @@ pub struct GameRenderer{
         let preview_bad = ren.asset_manager.create_asset("assets/preview_bad.png", load_texture(ren.gc.clone(), "PREVIEW_BAD".into()))?;
         
         let items = vec![
-            ShopItem::new(ShopKind::Machine(GameType::Slots(SlotMachine {})), slot_machine, "Slots".to_string(), 100),
-            ShopItem::new(ShopKind::Machine(GameType::Roulette(RouletteTable{})), roulette_table, "Roulette".to_string(), 100),
+            ShopItem::new(ShopKind::Machine(GameType::Slots(SlotMachine {})), slot_machine, "Slots".to_string(), 300),
+            ShopItem::new(ShopKind::Machine(GameType::Roulette(RouletteTable{})), roulette_table, "Roulette".to_string(), 500),
             ShopItem::new(ShopKind::Carpet, carpet, "Carpet".to_string(), 10),
         ];
         
@@ -99,6 +99,11 @@ pub struct GameRenderer{
         if ren.input_manager.key_down(&Key::Escape){
             self.ambient_audio.pause();
             return GameStateDelta::Pause
+        }
+
+        if world.house_money < 0{
+            self.ambient_audio.pause();
+            return GameStateDelta::GameOver
         }
 
         let mspeed = 10. * ren.input_manager.get_delta_time() as f32;
@@ -162,8 +167,8 @@ pub struct GameRenderer{
             let net = npc.wallet - npc.start_wallet;
             let text = format!("{}W/{}L {:+}", npc.wins, npc.losses, net);
             let head = world.view.world_to_screen(dim, npc.pos + Vector2::new(npc_width / 2., 1. - npc_height));
-            let width = self.hud.font.get_aabb(&text, 1., None).size().x;
-            self.hud.font.write_text(&text, head - Vector2::new(width / 2., 24.), 1., RenderLayer::HudText, &mut ren.atlas_renderer);
+            let width = self.hud.font.get_aabb(&text, 0.5, None).size().x;
+            self.hud.font.write_text(&text, head - Vector2::new(width / 2., 12.), 0.5, RenderLayer::HudText, &mut ren.atlas_renderer);
 
         }
         
