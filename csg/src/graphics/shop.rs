@@ -52,11 +52,15 @@ pub struct Shop{
     
     pub fn update(&mut self, input_manager: &InputManager, world: &mut World, screen: (u32, u32)){
         let down = input_manager.mouse_down(&MouseButton::Button1);
+
         let clicked = !self.was_down && down;
+
         self.was_down = down;
+
         if !clicked{
             return;
         }
+        
         let cursor = input_manager.cursor();
 
         for (i, item) in self.items.iter().enumerate(){

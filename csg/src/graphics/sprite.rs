@@ -1,4 +1,4 @@
-use crate::graphics::{
+use crate::{aabb::AABB, graphics::{
     RenderLayer,
     assets::{
         gputexture::GpuTexture,
@@ -6,7 +6,7 @@ use crate::graphics::{
     },
     atlasrender::AtlasRenderer,
     renderer::Renderer
-};
+}};
 use nalgebra::Vector2;
 
 pub trait SpriteJSON {

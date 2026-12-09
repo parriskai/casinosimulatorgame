@@ -115,12 +115,15 @@ impl World{
     } 
 
     pub fn spawn_npc(&mut self){
+        println!("Trying to spawn npc");
+
         let mut unoccupied_games = Vec::new();
         for (idx, game) in self.games.iter().enumerate(){
             if !game.occupied{
                 unoccupied_games.push(idx) 
             }
         }
+        
         if unoccupied_games.len() <= 0{
             return;
         }

@@ -1,5 +1,5 @@
 use crate::{
-    gamestate::GameStateDelta, graphics::{
+    aabb::AABB, gamestate::GameStateDelta, graphics::{
         RenderLayer, UvBox, assets::{
             gputexture::{
                 GpuTexture,
@@ -38,6 +38,7 @@ pub struct GameRenderer{
     slot_machine: AssetKey<GpuTexture>,
     roulette_table: AssetKey<GpuTexture>,
     shop: Shop,
+    first_world_frame: bool
 } impl GameRenderer {
     pub fn create(ren: &mut Renderer) -> GResult<GameRenderer>{
         let atlas  =ren.asset_manager.create_asset("assets/player.png", load_texture(ren.gc.clone(), "PLAYER".into()))?;
@@ -68,6 +69,7 @@ pub struct GameRenderer{
         ];
         
         let shop = Shop::create(items, shop_bg_asset, font, preview_ok, preview_bad);
+
         Ok(
             GameRenderer {
                 ps,
@@ -75,7 +77,8 @@ pub struct GameRenderer{
                 hud,
                 shop,
                 slot_machine,
-                roulette_table
+                roulette_table,
+                first_world_frame: true
             }
         )
     }
@@ -84,11 +87,12 @@ pub struct GameRenderer{
         if ren.input_manager.key_down(&Key::Escape){
             return GameStateDelta::Pause
         }
-        
+
         let mspeed = 10. * ren.input_manager.get_delta_time() as f32;
         if ren.input_manager.key_down(&Key::Right){
             self.pi.pos.x += mspeed;
             self.pi.state = Player::East;
+            println!("plr: {:?}", self.pi.pos)
         } else if ren.input_manager.key_down(&Key::Left){
             self.pi.pos.x -= mspeed;
             self.pi.state = Player::West;
@@ -107,14 +111,13 @@ pub struct GameRenderer{
 
         GameStateDelta::NoChange
     }
+
     pub fn frame(&mut self, ren: &mut Renderer, rp: &mut RenderPass, world: &mut World){
         let dim = ren.gc.get_dim();
-        if ren.input_manager.should_reload_fb{
+        if ren.input_manager.should_reload_fb || self.first_world_frame{
             ren.atlas_renderer.set_camera(world.view.world_to_cvv(dim));
+            self.first_world_frame = false;
         }
-
-        self.hud.draw(&mut ren.atlas_renderer, dim, world);
-        self.shop.draw(ren,dim, world);
 
         for machine in &world.games{
             let (texture, size) = match machine.kind{
@@ -140,5 +143,8 @@ pub struct GameRenderer{
         
         world.grid.render(rp);
         self.pi.render(&self.ps, ren);
+
+        self.hud.draw(&mut ren.atlas_renderer, dim, world);
+        self.shop.draw(ren,dim, world);
     } 
 }
