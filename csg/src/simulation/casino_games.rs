@@ -23,7 +23,7 @@ pub enum GameType{
     fn win_chance(&self) -> f64{
         match self{
             GameType::Slots(_) => 0.47,
-            GameType::Roulette(_) => 18./37.,
+            GameType::Roulette(_) => 0.42,
         }
     }
     pub fn size(&self) -> Vector2<f32>{
