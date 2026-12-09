@@ -41,5 +41,8 @@ pub struct Npc{
     pub winnings: Money,            // Amount of money won from casino, so know how much to take
                                     // back if they are caught.
     pub path: Vec<(i32, i32)>,
+    pub wins: i64,
+    pub losses: i64,
+    pub start_wallet: Money,
 }
 

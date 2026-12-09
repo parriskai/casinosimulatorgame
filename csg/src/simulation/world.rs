@@ -21,6 +21,9 @@ const MIN_BET: i64 = 5;
 const CHEATER_RATE: f64 = 0.10;
 const SUSPICION_PER_PLAY: f64 = 0.01;
 const AISLE_END: i32 = 6;
+const KICK_RANGE: f32 = 1.5;
+const CATCH_REPUTATION: f32 = 5.;
+const WRONG_KICK_REPUTATION: f32 = 10.;
  
 pub const TILE_SIZE: f32 = 64.;
 pub type Money = i64;
@@ -75,6 +78,12 @@ pub struct View{
             return None;
         }
         Some(tile)
+    }
+    pub fn world_to_screen(&self, screen: (u32, u32), pos: Vector2<f32>) -> Vector2<f32>{
+        let cvv = self.world_to_cvv(screen) * Vector4::new(pos.x, pos.y, 0.0, 1.0);
+        let x = (cvv.x + 1.) / 2. * screen.0 as f32;
+        let y = (1. - cvv.y) / 2. * screen.1 as f32;
+        Vector2::new(x, y)
     }
 }
 
@@ -141,10 +150,11 @@ impl World{
         };
 
         self.games[idx].occupied = true;
+        let wallet = rand::random_range(WALLET_MIN..WALLET_MAX);
         let new_npc = Npc{
             pos: self.entrance,
             facing: DirectionFacing::East, 
-            wallet: rand::random_range(WALLET_MIN..WALLET_MAX),
+            wallet: wallet,
             state: NpcState::WalkingTo{machine: idx},
             game_prefs: vec![1; self.games.len()],
             cheater: rand::random_bool(CHEATER_RATE),
@@ -152,8 +162,45 @@ impl World{
             win_streak: 0, 
             winnings: 0,
             path: path,
+            wins: 0,
+            losses: 0,
+            start_wallet: wallet,
         };
         self.npcs.push(new_npc);
+    }
+
+    pub fn kick_npc(&mut self, pos: Vector2<f32>){
+        let mut closest = None;
+        let mut closest_dist = KICK_RANGE;
+        for (idx, npc) in self.npcs.iter().enumerate(){
+            if let NpcState::Playing{..} = npc.state{
+                let dist = (npc.pos - pos).norm();
+                if dist < closest_dist{
+                    closest = Some(idx);
+                    closest_dist = dist;
+                }
+            }
+        }
+
+        let Some(idx) = closest else{
+            return
+        };
+        let npc = &mut self.npcs[idx];
+        let NpcState::Playing{machine, ..} = npc.state else{
+            return
+        };
+
+        if npc.cheater{
+            self.house_money += npc.winnings;
+            self.reputation += CATCH_REPUTATION;
+        }else{
+            self.reputation -= WRONG_KICK_REPUTATION;
+        }
+
+        self.games[machine].occupied = false;
+        let exit = (self.entrance.x as i32, self.entrance.y as i32);
+        npc.path = find_path(&self.grid, self.games[machine].access, exit).unwrap_or_default();
+        npc.state = NpcState::Leaving;
     }
 
     pub fn update(&mut self, im: &InputManager, screen: (u32, u32)){
@@ -209,10 +256,12 @@ impl World{
                             npc.winnings += amount;
                             self.house_money -= amount;
                             npc.win_streak += 1;
+                            npc.wins += 1;
                             
                         }
                         Outcome::Lose => {
                             npc.win_streak = 0;
+                            npc.losses += 1;
                         }
                     }
                     if npc.cheater{npc.suspicion += SUSPICION_PER_PLAY * npc.win_streak as f64;}

@@ -117,6 +117,12 @@ pub struct GameRenderer{
             self.pi.state = Player::North;
         }
 
+        if ren.input_manager.key_down_for(&Key::Space) == Some(1){
+            let height = ren.asset_manager.get_asset_or_default(self.ps.json).unwrap().size().y * SPRITE_SCALE;
+            let feet = self.pi.pos + Vector2::new(0., height - 1.);
+            world.kick_npc(feet);
+        }
+
         let dim = ren.gc.get_dim();
 
         world.update(&ren.input_manager, dim);
@@ -152,6 +158,12 @@ pub struct GameRenderer{
             };
             let npc_instance = SpriteInstance::create(SPRITE_SCALE, npc.pos - Vector2::new(0., npc_height - 1.), RenderLayer::Sprites, direction_facing); 
             npc_instance.render(&self.ps, ren);
+            let npc_width = ren.asset_manager.get_asset_or_default(self.ps.json).unwrap().size().x * SPRITE_SCALE;
+            let net = npc.wallet - npc.start_wallet;
+            let text = format!("{}W/{}L {:+}", npc.wins, npc.losses, net);
+            let head = world.view.world_to_screen(dim, npc.pos + Vector2::new(npc_width / 2., 1. - npc_height));
+            let width = self.hud.font.get_aabb(&text, 1., None).size().x;
+            self.hud.font.write_text(&text, head - Vector2::new(width / 2., 24.), 1., RenderLayer::HudText, &mut ren.atlas_renderer);
 
         }
         
