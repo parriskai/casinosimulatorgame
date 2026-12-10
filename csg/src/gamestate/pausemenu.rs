@@ -9,13 +9,16 @@ enum ButtonID{
     ResumeGame,
     QuitToTitle,
     Settings,
-    QuitGame
+    QuitGame,
+    GameOverText
 }
 
 pub struct PauseMenuScreen{
     first_frame: bool,
     pp: PostProcessing,
-    buttons: ButtonStack<ButtonID>
+    buttons: ButtonStack<ButtonID>,
+    game_over_buttons: ButtonStack<ButtonID>,
+    pub game_over: bool,
 } impl PauseMenuScreen{
     pub fn create(ren: &mut Renderer) -> GResult<PauseMenuScreen>{
         let gc = &ren.gc;
@@ -78,17 +81,44 @@ pub struct PauseMenuScreen{
             (1.5, 0.015)
         );
 
+        let game_over_text = Button::create(
+            ren, 
+            Vector2::zeros(), 
+            Vector2::zeros(), 
+            (1.0, 1.0),
+            (RenderLayer::Hud, RenderLayer::HudText), "Game Over".into(), Align::Center)?;
+
+        let game_over_quit = Button::create(
+            ren, 
+            Vector2::zeros(), 
+            Vector2::zeros(), 
+            (1.0, 1.0),
+            (RenderLayer::Hud, RenderLayer::HudText), "Quit to Title".into(), Align::Center)?;
+
+        let game_over_buttons = ButtonStack::create(
+            vec![
+                (game_over_text, ButtonID::GameOverText), 
+                (game_over_quit, ButtonID::QuitToTitle)
+            ], 
+            Align::Center.get_offset(aabb, screen_aabb), 
+            size, 
+            dim.1 as f32 / 50., 
+            (1.5, 0.015)
+        );
+
         Ok(
             PauseMenuScreen {
                 first_frame: true,
                 pp,
-                buttons
+                buttons,
+                game_over_buttons,
+                game_over: false
             }
         )
     }
 
     pub fn tick(&mut self, ren: &Renderer) -> GameStateDelta{
-        if ren.input_manager.key_down(&Key::Escape){
+        if ren.input_manager.key_down(&Key::Escape) && !self.game_over{
             return GameStateDelta::Unpause;
         }
 
@@ -103,6 +133,17 @@ pub struct PauseMenuScreen{
 
             self.buttons.set_pos(Align::Center.get_offset(aabb, screen_aabb)); 
             self.buttons.set_size(size);
+
+            self.game_over_buttons.set_spacing(dim.1 as f32 / 50.);
+            self.game_over_buttons.set_pos(Align::Center.get_offset(aabb, screen_aabb));
+            self.game_over_buttons.set_size(size);
+        }
+
+        if self.game_over{
+            if let Some(ButtonID::QuitToTitle) = self.game_over_buttons.tick(ren){
+                return GameStateDelta::QuitGame;
+            }
+            return GameStateDelta::NoChange;
         }
 
         if let Some(button) = self.buttons.tick(ren){
@@ -122,7 +163,11 @@ pub struct PauseMenuScreen{
             self.first_frame = false;
         }
         self.pp.render(&ren.gc.device, e, ren.swapchain_view.as_ref().unwrap());
-        self.buttons.render(ren);
+        if self.game_over{
+            self.game_over_buttons.render(ren);
+        }else{
+            self.buttons.render(ren);
+        }
     }
 }
 
