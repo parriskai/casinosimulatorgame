@@ -21,6 +21,7 @@ pub enum GameStateDelta{
 
     Pause,
     Unpause,
+    GameOver,
 
     CreateGame,
     StartGame,
@@ -153,6 +154,18 @@ pub struct StateManager{
                 false
             }
 
+            GameStateDelta::GameOver => {
+                ren.input_manager.surpress_all();
+                self.data.pause_menu_screen.game_over = true;
+
+                replace_with::replace_with(
+                    &mut self.current_state, 
+                    || {tracing::error!(target: "GameStateManager", "Unknown statechange error!!!!!"); GameState::MainMenu}, 
+                    |old_gs| GameState::PauseScreen(Box::new(old_gs))
+                );
+                false
+            }
+
             GameStateDelta::Unpause => {
                 ren.input_manager.surpress_all();
 
@@ -202,6 +215,7 @@ pub struct StateManager{
 
             GameStateDelta::QuitGame => {
                 ren.input_manager.surpress_all();
+                self.data.pause_menu_screen.game_over = false;
                 
                 self.current_state = GameState::MainMenu;
                 self.data.main_menu_screen.on_resume();

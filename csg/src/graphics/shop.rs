@@ -109,7 +109,7 @@ pub struct Shop{
         let top = 80.;
         let gap = 10.;
         let x = left + (width - self.button_size)/2.;
-        let y = top + h + gap + i as f32 * (self.button_size + gap);
+        let y = top + h + gap + i as f32 * (self.button_size + gap + 30.);
         (Vector2::new(x,y),
         Vector2::new(self.button_size + x, self.button_size + y))
     }
@@ -159,6 +159,10 @@ pub struct Shop{
                 continue;
             }
             let mut corners = self.button_rect(i, screen);
+            let price = format!("{}", shop_item.cost);
+            let price_width = self.font.get_aabb(&price, 0.5, None).size().x;
+            let price_pos = Vector2::new((corners.0.x + corners.1.x - price_width) / 2., corners.1.y + 4.);
+            self.font.write_text(&price, price_pos, 0.5, RenderLayer::HudText, &mut ren.atlas_renderer);
             if self.selected == Some(i){
                 let grow = Vector2::new(8., 8.);
                 corners.1 += grow;

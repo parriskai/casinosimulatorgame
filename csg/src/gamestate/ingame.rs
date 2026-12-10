@@ -67,8 +67,8 @@ pub struct GameRenderer{
         let preview_bad = ren.asset_manager.create_asset("assets/preview_bad.png", load_texture(ren.gc.clone(), "PREVIEW_BAD".into()))?;
         
         let items = vec![
-            ShopItem::new(ShopKind::Machine(GameType::Slots(SlotMachine {})), slot_machine, "Slots".to_string(), 100),
-            ShopItem::new(ShopKind::Machine(GameType::Roulette(RouletteTable{})), roulette_table, "Roulette".to_string(), 100),
+            ShopItem::new(ShopKind::Machine(GameType::Slots(SlotMachine {})), slot_machine, "Slots".to_string(), 300),
+            ShopItem::new(ShopKind::Machine(GameType::Roulette(RouletteTable{})), roulette_table, "Roulette".to_string(), 500),
             ShopItem::new(ShopKind::Carpet, carpet, "Carpet".to_string(), 10),
         ];
         
@@ -101,6 +101,11 @@ pub struct GameRenderer{
             return GameStateDelta::Pause
         }
 
+        if world.house_money < 0{
+            self.ambient_audio.pause();
+            return GameStateDelta::GameOver
+        }
+
         let mspeed = 10. * ren.input_manager.get_delta_time() as f32;
         if ren.input_manager.key_down(&Key::Right){
             self.pi.pos.x += mspeed;
@@ -114,6 +119,12 @@ pub struct GameRenderer{
         } else if ren.input_manager.key_down(&Key::Up){
             self.pi.pos.y -= mspeed;
             self.pi.state = Player::North;
+        }
+
+        if ren.input_manager.key_down_for(&Key::Space) == Some(1){
+            let height = ren.asset_manager.get_asset_or_default(self.ps.json).unwrap().size().y * SPRITE_SCALE;
+            let feet = self.pi.pos + Vector2::new(0., height - 1.);
+            world.kick_npc(feet);
         }
 
         let dim = ren.gc.get_dim();
@@ -151,6 +162,12 @@ pub struct GameRenderer{
             };
             let npc_instance = SpriteInstance::create(SPRITE_SCALE, npc.pos - Vector2::new(0., npc_height - 1.), RenderLayer::Sprites, direction_facing); 
             npc_instance.render(&self.ps, ren);
+            let npc_width = ren.asset_manager.get_asset_or_default(self.ps.json).unwrap().size().x * SPRITE_SCALE;
+            let net = npc.wallet - npc.start_wallet;
+            let text = format!("{}W/{}L {:+}", npc.wins, npc.losses, net);
+            let head = world.view.world_to_screen(dim, npc.pos + Vector2::new(npc_width / 2., 1. - npc_height));
+            let width = self.hud.font.get_aabb(&text, 0.5, None).size().x;
+            self.hud.font.write_text(&text, head - Vector2::new(width / 2., 12.), 0.5, RenderLayer::HudText, &mut ren.atlas_renderer);
 
         }
         
