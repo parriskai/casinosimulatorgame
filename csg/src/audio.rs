@@ -1,4 +1,4 @@
-use std::{io::Cursor, sync::{Arc, OnceLock}, thread::JoinHandle};
+use std::{io::Cursor, sync::{Arc, OnceLock}, thread::JoinHandle, time::Duration};
 
 use ahash::AHashMap;
 use crossbeam::channel::{Receiver, Sender};
@@ -99,11 +99,11 @@ pub struct AudioManager{
                     },
 
                     AudioCommand::PauseAudio(audio) => {
-                        self.playing_tracks[audio].handle.pause(Tween::default());
+                        self.playing_tracks[audio].handle.pause(Tween{start_time: kira::StartTime::Immediate, duration: Duration::from_millis(500), easing: kira::Easing::Linear});
                     }
 
                     AudioCommand::ResumeAudio(audio) => {
-                        self.playing_tracks[audio].handle.resume(Tween::default());
+                        self.playing_tracks[audio].handle.resume(Tween{start_time: kira::StartTime::Immediate, duration: Duration::from_millis(500), easing: kira::Easing::Linear});
                     }
 
                     AudioCommand::SetRepeat(audio, repeat) => {
