@@ -85,20 +85,28 @@ pub struct PauseMenuScreen{
             ren, 
             Vector2::zeros(), 
             Vector2::zeros(), 
-            (1.0, 1.0),
+            (1.0, 0.015),
             (RenderLayer::Hud, RenderLayer::HudText), "Game Over".into(), Align::Center)?;
 
         let game_over_quit = Button::create(
             ren, 
             Vector2::zeros(), 
             Vector2::zeros(), 
-            (1.0, 1.0),
+            (1.0, 0.015),
             (RenderLayer::Hud, RenderLayer::HudText), "Quit to Title".into(), Align::Center)?;
+
+        let game_over_quit_fully = Button::create(
+            ren, 
+            Vector2::zeros(), 
+            Vector2::zeros(), 
+            (1.0, 0.015),
+            (RenderLayer::Hud, RenderLayer::HudText), "Quit Game".into(), Align::Center)?;
 
         let game_over_buttons = ButtonStack::create(
             vec![
                 (game_over_text, ButtonID::GameOverText), 
-                (game_over_quit, ButtonID::QuitToTitle)
+                (game_over_quit, ButtonID::QuitToTitle),
+                (game_over_quit_fully, ButtonID::QuitGame),
             ], 
             Align::Center.get_offset(aabb, screen_aabb), 
             size, 
@@ -148,6 +156,7 @@ pub struct PauseMenuScreen{
 
         if let Some(button) = self.buttons.tick(ren){
             match button{
+                ButtonID::GameOverText => return GameStateDelta::CreateGame,
                 ButtonID::ResumeGame => return GameStateDelta::Unpause,
                 ButtonID::QuitToTitle => return GameStateDelta::QuitGame,
                 ButtonID::QuitGame => return GameStateDelta::Quit,

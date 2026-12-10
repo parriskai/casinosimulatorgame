@@ -111,11 +111,7 @@ impl World{
                 ],
                 house_money: HOUSE_START_MONEY,
                 reputation: 0.0,
-<<<<<<< HEAD
                 entrance: Vector2::new(0.0, 1.0),
-=======
-                entrance: Vector2::new(0.0, (CHUNK_SIZE / 2) as f32),
->>>>>>> cheater-logic
                 view: View { center: Vector2::new(CHUNK_SIZE as f32 / 2., CHUNK_SIZE as f32 / 2.)},
                 grid
             };

@@ -101,7 +101,7 @@ pub struct GameRenderer{
             return GameStateDelta::Pause
         }
 
-        if world.house_money < 0{
+        if world.house_money < 0 || world.reputation <= -50.0{
             self.ambient_audio.pause();
             return GameStateDelta::GameOver
         }
