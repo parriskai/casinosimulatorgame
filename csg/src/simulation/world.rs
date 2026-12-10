@@ -195,9 +195,10 @@ impl World{
         };
 
         if npc.cheater{
-            self.house_money += npc.winnings;
+            self.house_money += npc.winnings + 100;
             self.reputation += CATCH_REPUTATION;
         }else{
+            self.house_money += npc.winnings;
             self.reputation -= WRONG_KICK_REPUTATION;
         }
 

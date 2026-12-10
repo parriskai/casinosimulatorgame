@@ -160,7 +160,8 @@ pub struct MainMenuScreen{
         if let Some(button) = self.buttons.tick(ren){
             self.main_theme.pause();
             match button{
-                ButtonID::LoadGame | ButtonID::NewGame => return GameStateDelta::StartGame,
+                ButtonID::NewGame => return GameStateDelta::CreateGame,
+                ButtonID::LoadGame  => return GameStateDelta::StartGame,
                 ButtonID::Quit => return GameStateDelta::Quit,
                 _ => {}
             }
